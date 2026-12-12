@@ -15,9 +15,35 @@ import type {
   SampleItemDto,
   SampleItemListQuery,
   SampleItemUpdate,
+  LocationCreate,
+  LocationDto,
+  LocationListQuery,
+  LocationUpdate,
+  StockListQuery,
+  StockQuantDto,
+  SiteCreate,
+  SiteDto,
+  SiteUpdate,
+  UomCategoryCreate,
+  UomCategoryDto,
+  UomCategoryUpdate,
+  UomDto,
+  UomListQuery,
+  UomOptionDto,
+  UomWrite,
+  WarehouseCreate,
+  WarehouseDto,
+  WarehouseOptionDto,
+  WarehouseUpdate,
   UserDto,
   UserListQuery,
   UserStatus,
+  ReceiptCreate,
+  ReceiptDto,
+  ReceiptListQuery,
+  ReceiptUpdate,
+  PutawayListQuery,
+  PutawayReceiptDto,
 } from '@wms/contracts';
 
 export interface Clock {
@@ -149,6 +175,138 @@ export interface ProductRepository {
   insert(p: ProductInsert, createdBy: string): Promise<string>;
 }
 
+// ── Master Data: UOM ─────────────────────────────────────────────────────────
+export interface UomRepository {
+  listCategories(): Promise<UomCategoryDto[]>;
+  findCategoryById(id: string): Promise<UomCategoryDto | null>;
+  categoryCodeExists(code: string): Promise<boolean>;
+  insertCategory(p: UomCategoryCreate): Promise<string>;
+  updateCategory(id: string, p: UomCategoryUpdate): Promise<void>;
+  lockCategory(id: string): Promise<boolean>;
+  deleteCategory(id: string): Promise<void>;
+
+  list(q: UomListQuery): Promise<{ rows: UomDto[]; total: number }>;
+  listOptions(): Promise<UomOptionDto[]>;
+  findById(id: string): Promise<UomDto | null>;
+  findByCode(code: string): Promise<UomDto | null>;
+  codeExists(code: string): Promise<boolean>;
+  findReferenceInCategory(categoryId: string): Promise<{ id: string; code: string } | null>;
+  countInCategory(categoryId: string): Promise<number>;
+  insert(p: UomWrite): Promise<string>;
+  update(
+    id: string,
+    p: Partial<Pick<UomWrite, 'name' | 'category_id' | 'ratio_to_ref' | 'is_reference'>> & {
+      is_active?: boolean;
+    },
+  ): Promise<void>;
+  lock(id: string): Promise<boolean>;
+  delete(id: string): Promise<void>;
+}
+
+// ── Master Data: Sites & Warehouses ──────────────────────────────────────────
+export interface SiteRepository {
+  listSites(): Promise<SiteDto[]>;
+  findSiteById(id: string): Promise<SiteDto | null>;
+  siteCodeExists(code: string): Promise<boolean>;
+  insertSite(p: SiteCreate): Promise<string>;
+  updateSite(id: string, p: SiteUpdate): Promise<void>;
+  lockSite(id: string): Promise<boolean>;
+  deleteSite(id: string): Promise<void>;
+  countWarehousesBySite(siteId: string): Promise<number>;
+
+  listWarehouseOptions(): Promise<WarehouseOptionDto[]>;
+  findWarehouseById(id: string): Promise<WarehouseDto | null>;
+  warehouseCodeExists(code: string): Promise<boolean>;
+  insertWarehouse(p: WarehouseCreate): Promise<string>;
+  updateWarehouse(id: string, p: WarehouseUpdate): Promise<void>;
+  lockWarehouse(id: string): Promise<boolean>;
+  deleteWarehouse(id: string): Promise<void>;
+  /** true bila gudang masih dirujuk (lokasi/ops/user) — sekarang selalu false sampai master lokasi ada. */
+  warehouseInUse(id: string): Promise<boolean>;
+}
+
+// ── Master Data: Locations ───────────────────────────────────────────────────
+export interface LocationRepository {
+  list(q: LocationListQuery): Promise<{ rows: LocationDto[]; total: number }>;
+  findById(id: string): Promise<LocationDto | null>;
+  codeExists(warehouseId: string | null, code: string): Promise<boolean>;
+  insert(p: LocationCreate): Promise<string>;
+  update(id: string, p: LocationUpdate): Promise<void>;
+  lock(id: string): Promise<boolean>;
+  delete(id: string): Promise<void>;
+  countChildren(id: string): Promise<number>;
+  /** true bila sudah punya stok/operasi — sekarang = punya anak saja. */
+  inUse(id: string): Promise<boolean>;
+}
+
+// ── Inbound: Receipts ────────────────────────────────────────────────────────
+export interface ReceiptRepository {
+  list(q: ReceiptListQuery): Promise<{ rows: ReceiptDto[]; total: number }>;
+  listPutaway(q: PutawayListQuery): Promise<{ rows: PutawayReceiptDto[]; total: number }>;
+  findById(id: string): Promise<ReceiptDto | null>;
+  lock(id: string): Promise<boolean>;
+  findPartnerById(id: string): Promise<{ id: string; code: string; name: string } | null>;
+  findOperationTypeByCode(
+    code: string,
+  ): Promise<{ id: string; code: string; name: string; default_src_location_id: string | null } | null>;
+  findSystemLocationId(code: string): Promise<string | null>;
+  nextDocSeq(scope: string, year: number): Promise<number>;
+  insertReceipt(p: {
+    operationTypeId: string;
+    refNo: string;
+    warehouseId: string;
+    partnerId: string | null;
+    note: string | null;
+    createdBy: string;
+  }): Promise<string>;
+  updateReceiptHeader(id: string, p: ReceiptUpdate): Promise<void>;
+  cancelReceipt(id: string, actor: string): Promise<void>;
+  insertLine(p: {
+    operationId: string;
+    productId: string;
+    qty: string;
+    qtyBase: string;
+    uomId: string;
+  }): Promise<string>;
+  deleteLine(lineId: string, operationId: string): Promise<void>;
+  markSubmitted(id: string, at: Date): Promise<void>;
+  markConfirmed(id: string, at: Date): Promise<void>;
+  insertHu(p: {
+    code: string;
+    huType: 'PALLET';
+    productId: string;
+    status: 'PENDING';
+  }): Promise<string>;
+  setLineHu(lineId: string, huId: string, fromLocationId: string): Promise<void>;
+  updateLinePutaway(lineId: string, locationId: string): Promise<void>;
+  setLineDone(lineId: string, qtyDoneBase: string): Promise<void>;
+  updateHuOnConfirm(huId: string, locationId: string, productId: string): Promise<void>;
+  addQuantAvailable(p: {
+    productId: string;
+    locationId: string;
+    huId: string;
+    qty: string;
+  }): Promise<void>;
+  insertStockMove(p: {
+    operationId: string;
+    productId: string;
+    huId: string;
+    fromLocationId: string;
+    toLocationId: string;
+    fromStatus: null;
+    toStatus: 'AVAILABLE';
+    qty: string;
+    uomId: string;
+    userId: string;
+    movedAt: Date;
+  }): Promise<void>;
+}
+
+// ── Inventory: Stock on Hand ─────────────────────────────────────────────────
+export interface StockRepository {
+  list(q: StockListQuery): Promise<{ rows: StockQuantDto[]; total: number }>;
+}
+
 /** Semua repository berbagi SATU transaksi (UnitOfWork). */
 export type Repos = {
   users: UserRepository;
@@ -159,6 +317,11 @@ export type Repos = {
   userAdmin: UserAdminRepository;
   sampleItems: SampleItemRepository;
   products: ProductRepository;
+  uom: UomRepository;
+  sites: SiteRepository;
+  locations: LocationRepository;
+  receipts: ReceiptRepository;
+  stock: StockRepository;
 };
 
 export interface UnitOfWork {

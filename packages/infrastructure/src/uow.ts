@@ -7,6 +7,11 @@ import { DrizzleProductRepository } from './repos/products';
 import { DrizzleRefreshTokenRepository } from './repos/refresh-tokens';
 import { DrizzleSampleItemRepository } from './repos/sample-items';
 import type { Tx } from './repos/tx';
+import { DrizzleLocationRepository } from './repos/locations';
+import { DrizzleReceiptRepository } from './repos/receipts';
+import { DrizzleSiteRepository } from './repos/sites';
+import { DrizzleStockRepository } from './repos/stock';
+import { DrizzleUomRepository } from './repos/uom';
 import { DrizzleUserAdminRepository } from './repos/user-admin';
 import { DrizzleUserRepository } from './repos/users';
 
@@ -21,6 +26,11 @@ function repos(tx: Tx): Repos {
     userAdmin: new DrizzleUserAdminRepository(tx),
     sampleItems: new DrizzleSampleItemRepository(tx),
     products: new DrizzleProductRepository(tx),
+    uom: new DrizzleUomRepository(tx),
+    sites: new DrizzleSiteRepository(tx),
+    locations: new DrizzleLocationRepository(tx),
+    receipts: new DrizzleReceiptRepository(tx),
+    stock: new DrizzleStockRepository(tx),
   };
 }
 

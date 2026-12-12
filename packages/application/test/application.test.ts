@@ -38,11 +38,17 @@ describe('login', () => {
     expect(d.w.users[0]!.passwordHash).toBe('argon:ChangeMe123!');
     expect(Object.keys(me.menuAccess).sort()).toEqual([
       'admin_users',
+      'inbound_putaway',
+      'inbound_receipts',
+      'inventory_stock',
+      'master_locations',
       'master_products',
+      'master_sites',
+      'master_uom',
       'sample_items',
     ]);
     expect(me.user.must_change_password).toBe(true);
-    expect(me.flags).toEqual({ enable_sample_items: true });
+    expect(me.flags).toEqual({ enable_sample_items: true, enable_multi_site: true });
     expect(d.w.audit.at(-1)?.action).toBe('LOGIN');
   });
   it('username tak dikenal & password salah → pesan identik (anti-enumerasi)', async () => {

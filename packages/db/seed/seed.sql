@@ -14,6 +14,8 @@ BEGIN;
 -- =============================================================
 INSERT INTO app_setting (key, value, data_type, description) VALUES
   ('enable_sample_items',       'true', 'boolean', 'Contoh feature flag: tampilkan menu Sample Items'),
+  ('enable_multi_site',         'true', 'boolean', 'Tampilkan menu Sites & Warehouses (multi pabrik/gudang)'),
+  ('enable_lpn',                'true', 'boolean', 'Generate LPN saat submit receipt'),
   ('login_max_failed_attempts', '5',    'integer', 'Ambang gagal login sebelum akun terkunci'),
   ('lockout_minutes',           '15',   'integer', 'Durasi kunci akun setelah gagal login berturut (menit)')
 ON CONFLICT (key) DO NOTHING;
@@ -24,17 +26,25 @@ ON CONFLICT (key) DO NOTHING;
 -- Tambah halaman baru = tambah baris di sini + di katalog FE (apps/web/src/config/app.config.ts).
 -- =============================================================
 INSERT INTO menu (code, name, route, parent_id, icon, sort_order) VALUES
-  ('sample', 'Sample',         NULL, NULL, 'box',      1),
-  ('master', 'Master Data',    NULL, NULL, 'database', 6),
-  ('admin',  'Administration', NULL, NULL, 'shield',   9)
+  ('sample',    'Sample',         NULL, NULL, 'box',      1),
+  ('inbound',   'Inbound',        NULL, NULL, 'box',      2),
+  ('inventory', 'Inventory',      NULL, NULL, 'box',      5),
+  ('master',    'Master Data',    NULL, NULL, 'database', 6),
+  ('admin',     'Administration', NULL, NULL, 'shield',   9)
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO menu (code, name, route, parent_id, sort_order)
 SELECT c.code, c.name, c.route, p.id, c.sort_order
 FROM (VALUES
-  ('sample_items',    'Sample Items', '/sample/items',    'sample', 1),
-  ('master_products', 'Products',     '/master/products', 'master', 1),
-  ('admin_users',     'Users',        '/admin/users',     'admin',  1)
+  ('sample_items',     'Sample Items', '/sample/items',     'sample',    1),
+  ('inbound_receipts', 'Receipts',     '/inbound/receipts', 'inbound',   1),
+  ('inbound_putaway',  'Putaway',      '/inbound/putaway',  'inbound',   2),
+  ('inventory_stock',  'Stock on Hand','/inventory/stock',  'inventory', 1),
+  ('master_products',  'Products',     '/master/products',  'master',    1),
+  ('master_uom',       'Units of Measure', '/master/uom',   'master',    2),
+  ('master_sites',     'Sites & Warehouses', '/master/sites', 'master',  3),
+  ('master_locations', 'Locations',    '/master/locations', 'master',    4),
+  ('admin_users',      'Users',        '/admin/users',      'admin',     1)
 ) AS c(code, name, route, parent_code, sort_order)
 JOIN menu p ON p.code = c.parent_code
 ON CONFLICT (code) DO NOTHING;
@@ -68,6 +78,15 @@ WITH override_matrix(menu_code, role_code, v, c, e, d) AS (
 module_matrix(module_code, role_code, v, c, e, d) AS (
   VALUES
     ('sample', 'ADMIN',          true, true,  true,  true),
+    ('inbound', 'ADMIN',         true, true,  true,  true),
+    ('inbound', 'SUPERVISOR',    true, true,  true,  true),
+    ('inbound', 'OPERATOR',      true, true,  true,  false),
+    ('inbound', 'INV_CONTROLLER',true, true,  true,  true),
+    ('inventory', 'ADMIN',       true, true,  true,  true),
+    ('inventory', 'SUPERVISOR',  true, false, false, false),
+    ('inventory', 'OPERATOR',    true, false, false, false),
+    ('inventory', 'INV_CONTROLLER', true, true, true, true),
+    ('inventory', 'AUDITOR',     true, false, false, false),
     -- Master Data (= wms-template): kelola oleh Admin & Inventory Controller; Supervisor & Auditor lihat saja;
     -- Operator & Staff tanpa baris → tanpa akses (deny-by-default).
     ('master', 'ADMIN',          true, true,  true,  true),
@@ -119,20 +138,114 @@ JOIN role r     ON r.code = x.role_code
 ON CONFLICT (user_id, role_id) DO NOTHING;
 
 -- =============================================================
--- 6. MASTER UOM (satuan dasar)
--- Daftar ini SAMA dengan opsi hardcode FE (apps/web/src/features/master-products/services/uom.ts)
--- sampai endpoint GET /api/v1/master/uom tersedia — dijaga tes uom-sync.
+-- 6. MASTER UOM (kategori + satuan + rasio ke referensi, pola Odoo)
+-- ratio_to_ref = berapa unit referensi = 1 satuan ini. Konversi hanya dalam 1 kategori.
+-- BOX/PACK default ratio 1 (satuan hitung) — ubah di Master UOM bila isi kemasan tetap.
 -- =============================================================
-INSERT INTO uom (code, name) VALUES
-  ('PCS',  'Pieces'),
-  ('BOX',  'Box'),
-  ('PACK', 'Pack'),
-  ('KG',   'Kilogram'),
-  ('G',    'Gram'),
-  ('L',    'Liter'),
-  ('ML',   'Mililiter'),
-  ('M',    'Meter')
+INSERT INTO uom_category (code, name) VALUES
+  ('UNIT',   'Unit'),
+  ('WEIGHT', 'Weight'),
+  ('VOLUME', 'Volume'),
+  ('LENGTH', 'Length')
 ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO uom (code, name, category_id, ratio_to_ref, is_reference)
+SELECT v.code, v.name, c.id, v.ratio, v.is_ref
+FROM (VALUES
+  ('PCS',  'Pieces',    'UNIT',   1::numeric,      true),
+  ('BOX',  'Box',       'UNIT',   1::numeric,      false),
+  ('PACK', 'Pack',      'UNIT',   1::numeric,      false),
+  ('KG',   'Kilogram',  'WEIGHT', 1::numeric,      true),
+  ('G',    'Gram',      'WEIGHT', 0.001::numeric,  false),
+  ('L',    'Liter',     'VOLUME', 1::numeric,      true),
+  ('ML',   'Mililiter', 'VOLUME', 0.001::numeric,  false),
+  ('M',    'Meter',     'LENGTH', 1::numeric,      true)
+) AS v(code, name, cat, ratio, is_ref)
+JOIN uom_category c ON c.code = v.cat
+ON CONFLICT (code) DO NOTHING;
+
+-- =============================================================
+-- 7. SITE & WAREHOUSE (satu pabrik + satu gudang default)
+-- =============================================================
+INSERT INTO site (code, name, address) VALUES
+  ('MAIN', 'Main Site', 'Default plant')
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO warehouse (site_id, code, name, timezone)
+SELECT s.id, 'WH1', 'Main Warehouse', 'Asia/Jakarta'
+FROM site s
+WHERE s.code = 'MAIN'
+ON CONFLICT (code) DO NOTHING;
+
+-- =============================================================
+-- 8. LOCATION — sistem global + bin operasional default WH1
+-- =============================================================
+INSERT INTO location (warehouse_id, code, type, is_system, is_usable)
+VALUES
+  (NULL, 'VIRT-SUPPLIER',  'VIRTUAL_SUPPLIER',  true, true),
+  (NULL, 'VIRT-CUSTOMER',  'VIRTUAL_CUSTOMER',  true, true),
+  (NULL, 'SCRAP',          'SCRAP',             true, true),
+  (NULL, 'PRODUCTION',     'PRODUCTION',        true, true),
+  (NULL, 'IN-TRANSIT',     'IN_TRANSIT',        true, true),
+  (NULL, 'VIRT-TRANSFORM', 'VIRTUAL_TRANSFORM', true, true),
+  (NULL, 'INV-ADJUST',     'INVENTORY_ADJUST',  true, true)
+ON CONFLICT (code) WHERE warehouse_id IS NULL DO NOTHING;
+
+INSERT INTO location (warehouse_id, code, type, is_usable)
+SELECT w.id, v.code, v.type::location_type, true
+FROM warehouse w
+CROSS JOIN (VALUES
+  ('DOCK-01',    'DOCK'),
+  ('STAGE-01',   'STAGING'),
+  ('QA-01',      'QUARANTINE'),
+  ('A-01-01-01', 'STOCK'),
+  ('A-01-01-02', 'STOCK')
+) AS v(code, type)
+WHERE w.code = 'WH1'
+ON CONFLICT (warehouse_id, code) WHERE warehouse_id IS NOT NULL DO NOTHING;
+
+-- =============================================================
+-- 9. PARTNER + OPERATION TYPE (inbound)
+-- =============================================================
+INSERT INTO partner (code, name, type) VALUES
+  ('SUP-TEST', 'Test Supplier', 'SUPPLIER')
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO operation_type (
+  code, name, direction, require_approval, require_reason,
+  allowed_from_status, to_status,
+  default_src_location_id, default_dest_location_id,
+  menu_code, confirm_menu_code
+)
+SELECT
+  'RCV_SUPPLIER',
+  'Receipt from Supplier',
+  'INCOMING',
+  false,
+  false,
+  '{AVAILABLE}'::quant_status[],
+  NULL,
+  (SELECT id FROM location WHERE code = 'VIRT-SUPPLIER' AND warehouse_id IS NULL),
+  NULL,
+  'inbound_receipts',
+  'inbound_putaway'
+WHERE NOT EXISTS (SELECT 1 FROM operation_type WHERE code = 'RCV_SUPPLIER');
+
+-- =============================================================
+-- 10. PRODUK UJI INBOUND (barcode stabil untuk skenario tes)
+-- NONE = alur receipt penuh sekarang; BATCH/SERIAL disiapkan untuk tahap berikutnya.
+-- =============================================================
+INSERT INTO product (name, description, uom_id, traceability, barcode)
+SELECT v.name, v.descr, u.id, v.tr::product_traceability, v.barcode
+FROM (VALUES
+  ('Bolt M8',        'Uji inbound — tanpa trace (NONE)',           'PCS', 'NONE',   'TEST-BOLT-M8'),
+  ('Oil 1L',         'Uji inbound — cairan, UOM Liter',            'L',   'NONE',   'TEST-OIL-1L'),
+  ('Widget Lot',     'Uji inbound nanti — trace BATCH',            'PCS', 'BATCH',  'TEST-LOT-WIDGET'),
+  ('Device SN',      'Uji inbound nanti — trace SERIAL',           'PCS', 'SERIAL', 'TEST-SN-DEVICE'),
+  ('Carton Box 24',  'Uji inbound — qty besar tanpa trace',        'PCS', 'NONE',   'TEST-BOX-24')
+) AS v(name, descr, uom, tr, barcode)
+JOIN uom u ON u.code = v.uom
+ON CONFLICT (barcode) DO NOTHING;
 
 COMMIT;
 

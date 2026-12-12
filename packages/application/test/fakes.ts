@@ -9,8 +9,18 @@ import type {
   UnitOfWork,
   UserRecord,
 } from '../src';
-import type { ProductDto, SampleItemDto } from '@wms/contracts';
-import type { MenuAccessFlags } from '@wms/domain';
+import type {
+  LocationDto,
+  ProductDto,
+  ReceiptDto,
+  PutawayReceiptDto,
+  SampleItemDto,
+  SiteDto,
+  UomCategoryDto,
+  UomDto,
+  WarehouseDto,
+} from '@wms/contracts';
+import { formatUomQty, type MenuAccessFlags, toOdooTypeRatio } from '@wms/domain';
 
 /**
  * Repository palsu (in-memory) untuk unit test use-case — cepat, tanpa DB.
@@ -65,6 +75,23 @@ export type World = {
   audit: AuditEntry[];
   items: SampleItemDto[];
   products: ProductDto[];
+  uomCategories: UomCategoryDto[];
+  uoms: UomDto[];
+  sites: SiteDto[];
+  warehouses: WarehouseDto[];
+  locations: LocationDto[];
+  receipts: ReceiptDto[];
+  partners: Array<{ id: string; code: string; name: string }>;
+  docSeq: Record<string, number>;
+  hus: Array<{
+    id: string;
+    code: string;
+    status: string;
+    productId: string | null;
+    locationId: string | null;
+  }>;
+  quants: Array<{ productId: string; locationId: string; huId: string; qty: string }>;
+  operationTypeRcv: { id: string; code: string; name: string; default_src_location_id: string };
   /** key → isi file yang "tersimpan" di FakeStorage. */
   files: Map<string, Uint8Array>;
 };
@@ -94,19 +121,150 @@ export function world(): World {
         { menuCode: 'sample_items', ...flags(true, true, true, true) },
         { menuCode: 'admin_users', ...flags(true, true, true, true) },
         { menuCode: 'master_products', ...flags(true, true, true, true) },
+        { menuCode: 'master_uom', ...flags(true, true, true, true) },
+        { menuCode: 'master_sites', ...flags(true, true, true, true) },
+        { menuCode: 'master_locations', ...flags(true, true, true, true) },
+        { menuCode: 'inbound_receipts', ...flags(true, true, true, true) },
+        { menuCode: 'inbound_putaway', ...flags(true, true, true, true) },
+        { menuCode: 'inventory_stock', ...flags(true, true, true, true) },
       ],
       u2: [{ menuCode: 'sample_items', ...flags(true, true, true, false) }],
-      u3: [{ menuCode: 'master_products', ...flags(true, false, false, false) }],
+      u3: [
+        { menuCode: 'master_products', ...flags(true, false, false, false) },
+        { menuCode: 'master_uom', ...flags(true, false, false, false) },
+        { menuCode: 'master_sites', ...flags(true, false, false, false) },
+        { menuCode: 'master_locations', ...flags(true, false, false, false) },
+        { menuCode: 'inventory_stock', ...flags(true, false, false, false) },
+      ],
     },
     settings: {
       login_max_failed_attempts: { value: '3', dataType: 'integer' },
       lockout_minutes: { value: '15', dataType: 'integer' },
       enable_sample_items: { value: 'true', dataType: 'boolean' },
+      enable_multi_site: { value: 'true', dataType: 'boolean' },
     },
     refresh: [],
     audit: [],
     items: [],
     products: [],
+    uomCategories: [
+      {
+        id: 'cat-unit',
+        code: 'UNIT',
+        name: 'Unit',
+        uom_count: 1,
+        uoms: [
+          {
+            id: 'uom-pcs',
+            code: 'PCS',
+            name: 'Pieces',
+            is_reference: true,
+            is_active: true,
+          },
+        ],
+        created_at: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'cat-weight',
+        code: 'WEIGHT',
+        name: 'Weight',
+        uom_count: 1,
+        uoms: [
+          {
+            id: 'uom-kg',
+            code: 'KG',
+            name: 'Kilogram',
+            is_reference: true,
+            is_active: true,
+          },
+        ],
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    ],
+    uoms: [
+      {
+        id: 'uom-pcs',
+        code: 'PCS',
+        name: 'Pieces',
+        category: { id: 'cat-unit', code: 'UNIT', name: 'Unit' },
+        ratio_to_ref: '1',
+        is_reference: true,
+        uom_type: 'reference',
+        ratio: '1',
+        is_active: true,
+        used: false,
+        created_at: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'uom-kg',
+        code: 'KG',
+        name: 'Kilogram',
+        category: { id: 'cat-weight', code: 'WEIGHT', name: 'Weight' },
+        ratio_to_ref: '1',
+        is_reference: true,
+        uom_type: 'reference',
+        ratio: '1',
+        is_active: true,
+        used: false,
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    ],
+    sites: [
+      {
+        id: 'site-main',
+        code: 'MAIN',
+        name: 'Main Site',
+        address: 'Default plant',
+        warehouses: [],
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    ],
+    warehouses: [
+      {
+        id: 'wh-1',
+        site_id: 'site-main',
+        code: 'WH1',
+        name: 'Main Warehouse',
+        timezone: 'Asia/Jakarta',
+        location_count: 1,
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    ],
+    locations: [
+      {
+        id: 'loc-sys-sup',
+        warehouse: null,
+        code: 'VIRT-SUPPLIER',
+        parent_id: null,
+        type: 'VIRTUAL_SUPPLIER',
+        is_system: true,
+        is_usable: true,
+        used: false,
+        created_at: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'loc-stock-1',
+        warehouse: { id: 'wh-1', code: 'WH1', name: 'Main Warehouse' },
+        code: 'A-01-01-01',
+        parent_id: null,
+        type: 'STOCK',
+        is_system: false,
+        is_usable: true,
+        used: false,
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    ],
+    partners: [{ id: 'partner-sup', code: 'SUP-TEST', name: 'Test Supplier' }],
+    receipts: [],
+    docSeq: {},
+    hus: [],
+    quants: [],
+    operationTypeRcv: {
+      id: 'optype-rcv',
+      code: 'RCV_SUPPLIER',
+      name: 'Receipt from Supplier',
+      default_src_location_id: 'loc-sys-sup',
+    },
     files: new Map(),
   };
 }
@@ -256,6 +414,430 @@ export function uow(w: World): UnitOfWork {
           updated_at: now,
         });
         return id;
+      },
+    },
+    uom: {
+      listCategories: async () =>
+        w.uomCategories.map((c) => {
+          const uoms = w.uoms
+            .filter((u) => u.category.id === c.id)
+            .map((u) => ({
+              id: u.id,
+              code: u.code,
+              name: u.name,
+              is_reference: u.is_reference,
+              is_active: u.is_active,
+            }));
+          return { ...c, uom_count: uoms.length, uoms };
+        }),
+      findCategoryById: async (id) => {
+        const c = w.uomCategories.find((x) => x.id === id);
+        if (!c) return null;
+        const uoms = w.uoms
+          .filter((u) => u.category.id === c.id)
+          .map((u) => ({
+            id: u.id,
+            code: u.code,
+            name: u.name,
+            is_reference: u.is_reference,
+            is_active: u.is_active,
+          }));
+        return { ...c, uom_count: uoms.length, uoms };
+      },
+      categoryCodeExists: async (code) => w.uomCategories.some((c) => c.code === code),
+      insertCategory: async (p) => {
+        const id = `cat-${p.code.toLowerCase()}`;
+        w.uomCategories.push({
+          id,
+          code: p.code,
+          name: p.name,
+          uom_count: 0,
+          uoms: [],
+          created_at: new Date().toISOString(),
+        });
+        return id;
+      },
+      updateCategory: async (id, p) => {
+        const c = w.uomCategories.find((x) => x.id === id)!;
+        if (p.name !== undefined) c.name = p.name;
+      },
+      lockCategory: async (id) => w.uomCategories.some((c) => c.id === id),
+      deleteCategory: async (id) => {
+        w.uomCategories = w.uomCategories.filter((c) => c.id !== id);
+      },
+      list: async (q) => {
+        let rows = [...w.uoms];
+        if (q.category_id) rows = rows.filter((u) => u.category.id === q.category_id);
+        if (q.active === true) rows = rows.filter((u) => u.is_active);
+        if (q.active === false) rows = rows.filter((u) => !u.is_active);
+        return { rows, total: rows.length };
+      },
+      listOptions: async () =>
+        w.uoms.filter((u) => u.is_active).map((u) => ({ code: u.code, name: u.name })),
+      findById: async (id) => w.uoms.find((u) => u.id === id) ?? null,
+      findByCode: async (code) => w.uoms.find((u) => u.code === code) ?? null,
+      codeExists: async (code) => w.uoms.some((u) => u.code === code),
+      findReferenceInCategory: async (categoryId) => {
+        const u = w.uoms.find((x) => x.category.id === categoryId && x.is_reference);
+        return u ? { id: u.id, code: u.code } : null;
+      },
+      countInCategory: async (categoryId) =>
+        w.uoms.filter((u) => u.category.id === categoryId).length,
+      insert: async (p) => {
+        const cat = w.uomCategories.find((c) => c.id === p.category_id)!;
+        const id = `uom-${p.code.toLowerCase()}`;
+        const odoo = toOdooTypeRatio(p.ratio_to_ref, p.is_reference);
+        w.uoms.push({
+          id,
+          code: p.code,
+          name: p.name,
+          category: { id: cat.id, code: cat.code, name: cat.name },
+          ratio_to_ref: String(p.ratio_to_ref),
+          is_reference: p.is_reference,
+          uom_type: odoo.uom_type,
+          ratio: formatUomQty(odoo.ratio),
+          is_active: true,
+          used: false,
+          created_at: new Date().toISOString(),
+        });
+        return id;
+      },
+      update: async (id, p) => {
+        const u = w.uoms.find((x) => x.id === id)!;
+        if (p.name !== undefined) u.name = p.name;
+        if (p.ratio_to_ref !== undefined) u.ratio_to_ref = String(p.ratio_to_ref);
+        if (p.is_reference !== undefined) u.is_reference = p.is_reference;
+        if (p.is_active !== undefined) u.is_active = p.is_active;
+        if (p.category_id !== undefined) {
+          const cat = w.uomCategories.find((c) => c.id === p.category_id)!;
+          u.category = { id: cat.id, code: cat.code, name: cat.name };
+        }
+        if (p.ratio_to_ref !== undefined || p.is_reference !== undefined) {
+          const odoo = toOdooTypeRatio(Number(u.ratio_to_ref), u.is_reference);
+          u.uom_type = odoo.uom_type;
+          u.ratio = formatUomQty(odoo.ratio);
+        }
+      },
+      lock: async (id) => w.uoms.some((u) => u.id === id),
+      delete: async (id) => {
+        w.uoms = w.uoms.filter((u) => u.id !== id);
+      },
+    },
+    sites: {
+      listSites: async () =>
+        w.sites.map((s) => ({
+          ...s,
+          warehouses: w.warehouses.filter((wh) => wh.site_id === s.id),
+        })),
+      findSiteById: async (id) => {
+        const s = w.sites.find((x) => x.id === id);
+        if (!s) return null;
+        return { ...s, warehouses: w.warehouses.filter((wh) => wh.site_id === s.id) };
+      },
+      siteCodeExists: async (code) => w.sites.some((s) => s.code === code),
+      insertSite: async (p) => {
+        const id = `site-${p.code.toLowerCase()}`;
+        w.sites.push({
+          id,
+          code: p.code,
+          name: p.name,
+          address: p.address ?? null,
+          warehouses: [],
+          created_at: new Date().toISOString(),
+        });
+        return id;
+      },
+      updateSite: async (id, p) => {
+        const s = w.sites.find((x) => x.id === id)!;
+        if (p.name !== undefined) s.name = p.name;
+        if (p.address !== undefined) s.address = p.address;
+      },
+      lockSite: async (id) => w.sites.some((s) => s.id === id),
+      deleteSite: async (id) => {
+        w.sites = w.sites.filter((s) => s.id !== id);
+      },
+      countWarehousesBySite: async (siteId) =>
+        w.warehouses.filter((wh) => wh.site_id === siteId).length,
+      listWarehouseOptions: async () =>
+        w.warehouses.map((wh) => {
+          const s = w.sites.find((x) => x.id === wh.site_id)!;
+          return {
+            id: wh.id,
+            code: wh.code,
+            name: wh.name,
+            timezone: wh.timezone,
+            site: { id: s.id, code: s.code, name: s.name },
+          };
+        }),
+      findWarehouseById: async (id) => w.warehouses.find((wh) => wh.id === id) ?? null,
+      warehouseCodeExists: async (code) => w.warehouses.some((wh) => wh.code === code),
+      insertWarehouse: async (p) => {
+        const id = `wh-${p.code.toLowerCase()}`;
+        w.warehouses.push({
+          id,
+          site_id: p.site_id,
+          code: p.code,
+          name: p.name,
+          timezone: p.timezone,
+          location_count: 0,
+          created_at: new Date().toISOString(),
+        });
+        return id;
+      },
+      updateWarehouse: async (id, p) => {
+        const wh = w.warehouses.find((x) => x.id === id)!;
+        if (p.name !== undefined) wh.name = p.name;
+        if (p.timezone !== undefined) wh.timezone = p.timezone;
+      },
+      lockWarehouse: async (id) => w.warehouses.some((wh) => wh.id === id),
+      deleteWarehouse: async (id) => {
+        w.warehouses = w.warehouses.filter((wh) => wh.id !== id);
+      },
+      warehouseInUse: async (id) => w.locations.some((l) => l.warehouse?.id === id),
+    },
+    locations: {
+      list: async (q) => {
+        let rows = [...w.locations];
+        if (!q.include_system) rows = rows.filter((l) => !l.is_system);
+        if (q.warehouse_id) rows = rows.filter((l) => l.warehouse?.id === q.warehouse_id);
+        if (q.type) rows = rows.filter((l) => l.type === q.type);
+        if (q.is_usable === true) rows = rows.filter((l) => l.is_usable);
+        if (q.is_usable === false) rows = rows.filter((l) => !l.is_usable);
+        return { rows, total: rows.length };
+      },
+      findById: async (id) => w.locations.find((l) => l.id === id) ?? null,
+      codeExists: async (warehouseId, code) =>
+        w.locations.some(
+          (l) => l.code === code && (warehouseId ? l.warehouse?.id === warehouseId : l.is_system),
+        ),
+      insert: async (p) => {
+        const wh = w.warehouses.find((x) => x.id === p.warehouse_id)!;
+        const id = `loc-${p.code.toLowerCase()}`;
+        w.locations.push({
+          id,
+          warehouse: { id: wh.id, code: wh.code, name: wh.name },
+          code: p.code,
+          parent_id: p.parent_id ?? null,
+          type: p.type,
+          is_system: false,
+          is_usable: p.is_usable ?? true,
+          used: false,
+          created_at: new Date().toISOString(),
+        });
+        return id;
+      },
+      update: async (id, p) => {
+        const l = w.locations.find((x) => x.id === id)!;
+        if (p.parent_id !== undefined) l.parent_id = p.parent_id;
+        if (p.is_usable !== undefined) l.is_usable = p.is_usable;
+        if (p.type !== undefined) l.type = p.type;
+      },
+      lock: async (id) => w.locations.some((l) => l.id === id),
+      delete: async (id) => {
+        w.locations = w.locations.filter((l) => l.id !== id);
+      },
+      countChildren: async (id) => w.locations.filter((l) => l.parent_id === id).length,
+      inUse: async (id) => w.locations.some((l) => l.parent_id === id),
+    },
+    receipts: {
+      list: async (q) => {
+        let rows = [...w.receipts];
+        if (q.status) rows = rows.filter((r) => r.status === q.status);
+        if (q.warehouse_id) rows = rows.filter((r) => r.warehouse.id === q.warehouse_id);
+        if (q.q) rows = rows.filter((r) => r.ref_no.includes(q.q!));
+        return { rows, total: rows.length };
+      },
+      listPutaway: async (q) => {
+        let rows = w.receipts.filter(
+          (r) => r.status === 'IN_PROGRESS' && r.submitted_at,
+        ) as PutawayReceiptDto[];
+        if (q.warehouse_id) rows = rows.filter((r) => r.warehouse.id === q.warehouse_id);
+        return { rows, total: rows.length };
+      },
+      findById: async (id) => w.receipts.find((r) => r.id === id) ?? null,
+      lock: async (id) => w.receipts.some((r) => r.id === id),
+      findPartnerById: async (id) => w.partners.find((p) => p.id === id) ?? null,
+      findOperationTypeByCode: async (code) =>
+        code === w.operationTypeRcv.code ? w.operationTypeRcv : null,
+      findSystemLocationId: async (code) =>
+        w.locations.find((l) => l.code === code && l.is_system)?.id ?? null,
+      nextDocSeq: async (scope, year) => {
+        const k = `${scope}:${year}`;
+        w.docSeq[k] = (w.docSeq[k] ?? 0) + 1;
+        return w.docSeq[k]!;
+      },
+      insertReceipt: async (p) => {
+        const wh = w.warehouses.find((x) => x.id === p.warehouseId)!;
+        const id = `rcv-${w.receipts.length + 1}`;
+        w.receipts.push({
+          id,
+          ref_no: p.refNo,
+          status: 'DRAFT',
+          warehouse: { id: wh.id, code: wh.code, name: wh.name },
+          partner: p.partnerId
+            ? (() => {
+                const pt = w.partners.find((x) => x.id === p.partnerId)!;
+                return { id: pt.id, code: pt.code, name: pt.name };
+              })()
+            : null,
+          operation_type: {
+            id: w.operationTypeRcv.id,
+            code: w.operationTypeRcv.code,
+            name: w.operationTypeRcv.name,
+          },
+          lines: [],
+          submitted_at: null,
+          confirmed_at: null,
+          created_at: new Date().toISOString(),
+        });
+        return id;
+      },
+      updateReceiptHeader: async (id, p) => {
+        const r = w.receipts.find((x) => x.id === id)!;
+        if (p.partner_id !== undefined) {
+          r.partner = p.partner_id
+            ? (() => {
+                const pt = w.partners.find((x) => x.id === p.partner_id)!;
+                return { id: pt.id, code: pt.code, name: pt.name };
+              })()
+            : null;
+        }
+      },
+      cancelReceipt: async (id) => {
+        const r = w.receipts.find((x) => x.id === id)!;
+        r.status = 'CANCELLED';
+        r.lines.forEach((l) => {
+          l.status = 'CANCELLED';
+        });
+      },
+      insertLine: async (p) => {
+        const prod = w.products.find((x) => x.id === p.productId)!;
+        const u = w.uoms.find((x) => x.id === p.uomId)!;
+        const lineId = `line-${Math.random().toString(36).slice(2, 9)}`;
+        const rec = w.receipts.find((x) => x.id === p.operationId)!;
+        rec.lines.push({
+          id: lineId,
+          product: {
+            id: prod.id,
+            code: prod.code,
+            name: prod.name,
+            traceability: prod.traceability,
+          },
+          qty: p.qty,
+          qty_base: p.qtyBase,
+          uom: { id: u.id, code: u.code, name: u.name },
+          hu: null,
+          to_location: null,
+          status: 'PENDING',
+        });
+        return lineId;
+      },
+      deleteLine: async (lineId, operationId) => {
+        const rec = w.receipts.find((x) => x.id === operationId)!;
+        rec.lines = rec.lines.filter((l) => l.id !== lineId);
+      },
+      markSubmitted: async (id, at) => {
+        const r = w.receipts.find((x) => x.id === id)!;
+        r.status = 'IN_PROGRESS';
+        r.submitted_at = at.toISOString();
+      },
+      markConfirmed: async (id, at) => {
+        const r = w.receipts.find((x) => x.id === id)!;
+        r.status = 'DONE';
+        r.confirmed_at = at.toISOString();
+      },
+      insertHu: async (p) => {
+        const id = `hu-${w.hus.length + 1}`;
+        w.hus.push({
+          id,
+          code: p.code,
+          status: p.status,
+          productId: p.productId,
+          locationId: null,
+        });
+        return id;
+      },
+      setLineHu: async (lineId, huId, _from) => {
+        const line = w.receipts.flatMap((r) => r.lines).find((l) => l.id === lineId)!;
+        const hu = w.hus.find((h) => h.id === huId)!;
+        line.hu = { id: hu.id, code: hu.code, status: hu.status as 'PENDING' };
+      },
+      updateLinePutaway: async (lineId, locationId) => {
+        const loc = w.locations.find((l) => l.id === locationId)!;
+        const line = w.receipts.flatMap((r) => r.lines).find((l) => l.id === lineId)!;
+        line.to_location = { id: loc.id, code: loc.code };
+      },
+      setLineDone: async (lineId, qtyDoneBase) => {
+        const line = w.receipts.flatMap((r) => r.lines).find((l) => l.id === lineId)!;
+        line.status = 'DONE';
+        void qtyDoneBase;
+      },
+      updateHuOnConfirm: async (huId, locationId, productId) => {
+        const hu = w.hus.find((h) => h.id === huId)!;
+        hu.status = 'INTACT';
+        hu.locationId = locationId;
+        hu.productId = productId;
+      },
+      addQuantAvailable: async (p) => {
+        const ex = w.quants.find(
+          (q) =>
+            q.productId === p.productId && q.locationId === p.locationId && q.huId === p.huId,
+        );
+        if (ex) ex.qty = String(Number(ex.qty) + Number(p.qty));
+        else w.quants.push({ ...p });
+      },
+      insertStockMove: async () => {},
+    },
+    stock: {
+      list: async (q) => {
+        let rows = w.quants.map((qq, i) => {
+          const p = w.products.find((x) => x.id === qq.productId)!;
+          const loc = w.locations.find((l) => l.id === qq.locationId)!;
+          const hu = w.hus.find((h) => h.id === qq.huId);
+          return {
+            id: `q${i + 1}`,
+            product: {
+              id: p.id,
+              code: p.code,
+              name: p.name,
+              barcode: p.barcode,
+            },
+            location: {
+              id: loc.id,
+              code: loc.code,
+              type: loc.type,
+              warehouse: loc.warehouse,
+            },
+            batch: null,
+            hu: hu
+              ? {
+                  id: hu.id,
+                  code: hu.code,
+                  hu_type: 'PALLET',
+                  status: hu.status,
+                }
+              : null,
+            status: 'AVAILABLE' as const,
+            qty_base: qq.qty,
+            uom: p.uom,
+          };
+        });
+        if (q.warehouse_id)
+          rows = rows.filter((r) => r.location.warehouse?.id === q.warehouse_id);
+        if (q.location_id) rows = rows.filter((r) => r.location.id === q.location_id);
+        if (q.product_id) rows = rows.filter((r) => r.product.id === q.product_id);
+        if (q.status) rows = rows.filter((r) => r.status === q.status);
+        if (q.q) {
+          const qq = q.q.toLowerCase();
+          rows = rows.filter(
+            (r) =>
+              r.product.code.toLowerCase().includes(qq) ||
+              r.product.name.toLowerCase().includes(qq) ||
+              r.location.code.toLowerCase().includes(qq) ||
+              (r.hu?.code.toLowerCase().includes(qq) ?? false),
+          );
+        }
+        return { rows, total: rows.length };
       },
     },
   };
