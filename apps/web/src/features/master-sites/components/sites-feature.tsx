@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SiteDto, WarehouseDto } from '@wms/contracts';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/blocks/confirm-dialog';
 import { DataTable } from '@/components/blocks/data-table';
@@ -243,6 +243,59 @@ function SiteList({
   );
 }
 
+/** Ubah nama & alamat site. */
+function SiteForm({ site }: { site: SiteDto }) {
+  const t = useTranslations();
+  const qc = useQueryClient();
+  const [siteName, setSiteName] = useState(site.name);
+  const [siteAddress, setSiteAddress] = useState(site.address ?? '');
+
+  const saveSite = useMutation({
+    mutationFn: () =>
+      updateSiteApi({
+        id: site.id,
+        name: siteName.trim(),
+        address: siteAddress.trim() || null,
+      }),
+    onSuccess: () => {
+      toast.success(t('sites.siteUpdated'));
+      void qc.invalidateQueries({ queryKey: sitesKeys.all });
+    },
+    onError: (e) => toast.error(errorText(t, e)),
+  });
+
+  return (
+    <form
+      className="mb-6 flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        saveSite.mutate();
+      }}
+    >
+      <div>
+        <label className="mb-1 block text-xs text-muted-foreground">{t('sites.name')}</label>
+        <Input
+          className="w-56"
+          value={siteName}
+          onChange={(e) => setSiteName(e.target.value)}
+          required
+        />
+      </div>
+      <div>
+        <label className="mb-1 block text-xs text-muted-foreground">{t('sites.address')}</label>
+        <Input
+          className="w-72"
+          value={siteAddress}
+          onChange={(e) => setSiteAddress(e.target.value)}
+        />
+      </div>
+      <Button type="submit" disabled={saveSite.isPending}>
+        {t('app.save')}
+      </Button>
+    </form>
+  );
+}
+
 function SiteDetail({
   siteId,
   canCreate,
@@ -262,34 +315,12 @@ function SiteDetail({
   const sites = useQuery({ queryKey: sitesKeys.list, queryFn: fetchSites });
   const site = sites.data?.find((s) => s.id === siteId);
 
-  const [siteName, setSiteName] = useState('');
-  const [siteAddress, setSiteAddress] = useState('');
-  useEffect(() => {
-    if (!site) return;
-    setSiteName(site.name);
-    setSiteAddress(site.address ?? '');
-  }, [site]);
-
   const [whCode, setWhCode] = useState('');
   const [whName, setWhName] = useState('');
   const [whTz, setWhTz] = useState<string>(TZ_PRESETS[0]);
 
   const refresh = () => void qc.invalidateQueries({ queryKey: sitesKeys.all });
   const fail = (e: unknown) => toast.error(errorText(t, e));
-
-  const saveSite = useMutation({
-    mutationFn: () =>
-      updateSiteApi({
-        id: siteId,
-        name: siteName.trim(),
-        address: siteAddress.trim() || null,
-      }),
-    onSuccess: () => {
-      toast.success(t('sites.siteUpdated'));
-      refresh();
-    },
-    onError: fail,
-  });
 
   const addWh = useMutation({
     mutationFn: () =>
@@ -353,34 +384,8 @@ function SiteDetail({
       </div>
 
       {site && canEdit ? (
-        <form
-          className="mb-6 flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            saveSite.mutate();
-          }}
-        >
-          <div>
-            <label className="mb-1 block text-xs text-muted-foreground">{t('sites.name')}</label>
-            <Input
-              className="w-56"
-              value={siteName}
-              onChange={(e) => setSiteName(e.target.value)}
-              required
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-muted-foreground">{t('sites.address')}</label>
-            <Input
-              className="w-72"
-              value={siteAddress}
-              onChange={(e) => setSiteAddress(e.target.value)}
-            />
-          </div>
-          <Button type="submit" disabled={saveSite.isPending}>
-            {t('app.save')}
-          </Button>
-        </form>
+        // key = nilai dari server → form terisi ulang hanya bila data site-nya berubah.
+        <SiteForm key={JSON.stringify([site.id, site.name, site.address])} site={site} />
       ) : null}
 
       <DataTable<WarehouseDto>
@@ -407,8 +412,7 @@ function SiteDetail({
                 />
               ) : (
                 <span>
-                  {r.name}{' '}
-                  <span className="text-muted-foreground">({r.timezone})</span>
+                  {r.name} <span className="text-muted-foreground">({r.timezone})</span>
                 </span>
               ),
           },
@@ -471,7 +475,9 @@ function SiteDetail({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-muted-foreground">{t('sites.timezone')}</label>
+            <label className="mb-1 block text-xs text-muted-foreground">
+              {t('sites.timezone')}
+            </label>
             <Select
               className="w-48"
               value={TZ_PRESETS.includes(whTz as (typeof TZ_PRESETS)[number]) ? whTz : ''}

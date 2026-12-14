@@ -31,7 +31,11 @@ export async function createLocation(uow: UnitOfWork, actor: string, input: Loca
     if (!(await r.sites.findWarehouseById(input.warehouse_id)))
       throw new DomainError('NOT_FOUND', undefined, 'Gudang tidak ditemukan');
     if (await r.locations.codeExists(input.warehouse_id, input.code))
-      throw new DomainError('CONFLICT', 'CODE_TAKEN', `Kode ${input.code} sudah dipakai di gudang ini`);
+      throw new DomainError(
+        'CONFLICT',
+        'CODE_TAKEN',
+        `Kode ${input.code} sudah dipakai di gudang ini`,
+      );
     if (input.parent_id) {
       const parent = await r.locations.findById(input.parent_id);
       if (!parent || parent.is_system)

@@ -9,12 +9,6 @@ type P = { id: string; lineId: string };
 export const POST = authed<P>(async (ctx, { id, lineId }) => {
   const input = await parseBody(ctx, transferSetTo);
   return ok(
-    await setTransferLineTo(
-      container().uow,
-      ctx.userId,
-      uuid.parse(id),
-      uuid.parse(lineId),
-      input,
-    ),
+    await setTransferLineTo(container().uow, ctx.userId, uuid.parse(id), uuid.parse(lineId), input),
   );
 });

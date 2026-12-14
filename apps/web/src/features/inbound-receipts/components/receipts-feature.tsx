@@ -22,13 +22,7 @@ import {
   submitReceiptApi,
 } from '../services/receipts';
 
-export function ReceiptsFeature({
-  canCreate,
-  canEdit,
-}: {
-  canCreate: boolean;
-  canEdit: boolean;
-}) {
+export function ReceiptsFeature({ canCreate, canEdit }: { canCreate: boolean; canEdit: boolean }) {
   const t = useTranslations();
   const qc = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -60,8 +54,7 @@ export function ReceiptsFeature({
   const fail = (e: unknown) => toast.error(errorText(t, e));
 
   const create = useMutation({
-    mutationFn: () =>
-      createReceiptApi({ warehouse_id: newWh || warehouses.data?.[0]?.id || '' }),
+    mutationFn: () => createReceiptApi({ warehouse_id: newWh || warehouses.data?.[0]?.id || '' }),
     onSuccess: (r) => {
       toast.success(t('receipts.created'));
       setSelectedId(r.id);
@@ -207,7 +200,11 @@ export function ReceiptsFeature({
                     value={qty}
                     onChange={(e) => setQty(e.target.value)}
                   />
-                  <Button type="button" onClick={() => addLine.mutate()} disabled={addLine.isPending}>
+                  <Button
+                    type="button"
+                    onClick={() => addLine.mutate()}
+                    disabled={addLine.isPending}
+                  >
                     {t('receipts.addLine')}
                   </Button>
                   <Button

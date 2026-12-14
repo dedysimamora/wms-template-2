@@ -22,8 +22,8 @@ yang sudah ada di [`status-implementasi.md`](status-implementasi.md).
 
 Sebaiknya sebelum fitur baru, karena semua modul stok berikutnya menumpuk di atas kode ini.
 
-- [ ] Hijaukan quality gate: format, lint, type-check, `parity.test.ts` (status §7)
-- [ ] Jalankan `pnpm test:integration`, `pnpm build`, dan `scripts/smoke.sh`
+- [x] Hijaukan quality gate: format, lint, type-check, `parity.test.ts` (14-12-2026)
+- [ ] Jalankan `pnpm test:integration` dan `scripts/smoke.sh` (butuh Docker)
 - [ ] G-1 Lookup produk & bin yang boleh diakses role operasional (pola: `listWarehouseOptions`, `listUomOptions`)
 - [ ] G-2 `stock_move.uom_id` = UOM produk
 - [ ] G-3 LPN yang diambil sebagian tidak ikut `SHIPPED`/pindah (behavioral D-19, D-30)

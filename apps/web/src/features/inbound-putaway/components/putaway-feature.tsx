@@ -30,8 +30,7 @@ export function PutawayFeature({ canEdit }: { canEdit: boolean }) {
 
   const bins = useQuery({
     queryKey: ['master-locations', 'stock'],
-    queryFn: () =>
-      fetchLocations({ page: 1, per_page: 200, type: 'STOCK', is_usable: true }),
+    queryFn: () => fetchLocations({ page: 1, per_page: 200, type: 'STOCK', is_usable: true }),
   });
 
   const refresh = () => void qc.invalidateQueries({ queryKey: putawayKeys.all });
@@ -93,9 +92,7 @@ export function PutawayFeature({ canEdit }: { canEdit: boolean }) {
                     className="w-40"
                     aria-label={t('putaway.bin')}
                     value={binByLine[l.id] ?? ''}
-                    onChange={(e) =>
-                      setBinByLine((s) => ({ ...s, [l.id]: e.target.value }))
-                    }
+                    onChange={(e) => setBinByLine((s) => ({ ...s, [l.id]: e.target.value }))}
                   >
                     <option value="">{t('putaway.chooseBin')}</option>
                     {stockBins
@@ -130,7 +127,11 @@ export function PutawayFeature({ canEdit }: { canEdit: boolean }) {
               </div>
             ))}
             {canEdit && allBins && (
-              <Button type="button" onClick={() => confirm.mutate(r.id)} disabled={confirm.isPending}>
+              <Button
+                type="button"
+                onClick={() => confirm.mutate(r.id)}
+                disabled={confirm.isPending}
+              >
                 {t('putaway.confirmReceipt')}
               </Button>
             )}
@@ -144,9 +145,7 @@ export function PutawayFeature({ canEdit }: { canEdit: boolean }) {
     <>
       <PageHeader title={t('nav.inbound_putaway')} description={t('putaway.description')} />
       <div className="space-y-3">{items.map(renderReceipt)}</div>
-      {items.length === 0 && (
-        <p className="text-muted-foreground text-sm">{t('putaway.empty')}</p>
-      )}
+      {items.length === 0 && <p className="text-muted-foreground text-sm">{t('putaway.empty')}</p>}
     </>
   );
 }

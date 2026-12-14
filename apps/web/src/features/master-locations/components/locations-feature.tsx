@@ -221,7 +221,9 @@ export function LocationsFeature({
             </Select>
           </div>
           <div>
-            <label className="mb-1 block text-xs text-muted-foreground">{t('locations.code')}</label>
+            <label className="mb-1 block text-xs text-muted-foreground">
+              {t('locations.code')}
+            </label>
             <Input
               className="w-40 uppercase"
               value={code}
@@ -232,7 +234,9 @@ export function LocationsFeature({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-muted-foreground">{t('locations.type')}</label>
+            <label className="mb-1 block text-xs text-muted-foreground">
+              {t('locations.type')}
+            </label>
             <Select
               className="w-40"
               value={type}
@@ -245,7 +249,7 @@ export function LocationsFeature({
               ))}
             </Select>
           </div>
-          <Button type="submit" disabled={add.isPending || !(warehouses.data?.length)}>
+          <Button type="submit" disabled={add.isPending || !warehouses.data?.length}>
             <Plus className="size-4" />
             {t('locations.add')}
           </Button>

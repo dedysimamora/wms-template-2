@@ -71,8 +71,7 @@ Arah dependensi (ditegakkan ESLint): `domain` ← `contracts` ← `application` 
 | `pnpm --filter @wms/<paket> test` | Tes satu paket (`domain`, `application`, `db`, `web`, …)               |
 | `bash scripts/smoke.sh`           | Uji HTTP auth + RBAC ke server yang berjalan (DB seed segar)           |
 
-Quality gate sedang **merah** per 14-12-2026 karena masalah lama (status §7). Bandingkan dengan daftar itu agar tahu
-mana kegagalan baru akibat perubahan Anda.
+Quality gate **hijau** per 14-12-2026 (status §7), jadi kegagalan baru berasal dari perubahan Anda.
 
 User seed: `admin` (ADMIN) dan `staff` (STAFF), password awal `ChangeMe123!` (wajib diganti saat login pertama).
 
@@ -101,19 +100,22 @@ User seed: `admin` (ADMIN) dan `staff` (STAFF), password awal `ChangeMe123!` (wa
   `.env.example`, dan `.env` lokal. `.env` yang tertinggal membuat `/api/ready` gagal.
 - Menambah menu atau migrasi mengubah angka yang ditulis di `apps/web/test/menu-sync.test.ts` (jumlah menu) dan
   `packages/db/test/migrate.int.test.ts` (versi & jumlah baris seed).
-- Baris penutup migrasi harus satu baris: `INSERT INTO schema_migration(version, description) VALUES ('000N', '…');`
+- Setiap migrasi wajib ditutup dengan `INSERT INTO schema_migration(version, description) VALUES ('000N', '…');`
 - `when` di `_journal.json` harus lebih besar dari entri sebelumnya. Nilai yang ada sudah berupa tanggal masa depan,
   jadi jangan memakai waktu sekarang.
 - `seed.sql` hanya **menambah** baris (`ON CONFLICT DO NOTHING`) dan jalan di setiap deploy. Mengubah atau menghapus
   data yang sudah terpasang = migrasi. Mockup `MOCK-*` ada di seed hanya selama server masih untuk uji coba (status §5).
 - Semua repo dalam satu `uow.run` berbagi satu koneksi: jalankan query berurutan, jangan `Promise.all`.
+- `pnpm dev` terus memuat ulang halaman? Cache dev basi: hentikan server, hapus `apps/web/.next/dev`, jalankan lagi.
+- Jangan memanggil `setState` langsung di `useEffect` (ditolak lint): hitung saat render, atau pasang `key` agar form terisi
+  ulang (contoh: `SiteForm` di `features/master-sites`).
 - Komponen memakai token warna semantik; warna literal ditolak lint.
 
 ## Definisi selesai
 
 1. Kode mengikuti lapisan & invarian di atas; teks UI ada di `id.json` **dan** `en.json`.
 2. Ada tes use-case (sukses, RBAC ditolak, aturan bisnis). Perubahan SQL stok juga butuh uji integrasi.
-3. `pnpm quality` hijau, atau tidak menambah kegagalan di luar yang tercatat di status §7. Sebutkan yang tidak dijalankan.
+3. `pnpm quality` hijau. Sebutkan terus terang pengujian yang tidak dijalankan.
 4. Perubahan yang terlihat di UI sudah dicoba di browser.
 5. **Dokumen ikut diperbarui di perubahan yang sama:** `docs/status-implementasi.md` (fitur, API, migrasi, celah),
    centang `docs/roadmap.md`, dan `AGENTS.md`/`README.md` bila aturan, perintah, atau cara deploy berubah.

@@ -130,8 +130,8 @@ Contoh: halaman **Reason Codes** di `/master/reason-codes` → `menu.code` = `ma
 
 1. Buat migrasi BARU `packages/db/migrations/000N_<nama>.sql` + entri di `meta/_journal.json`
    (`when` lebih besar dari entri sebelumnya) dan naikkan `SCHEMA_MAX_VERSION` (config, compose,
-   `.env.example`, `.env` lokal). Migrasi lama beku; contoh: `0005_locations.sql`. Baris penutup
-   `INSERT INTO schema_migration(...) VALUES (...);` harus **satu baris**.
+   `.env.example`, `.env` lokal). Migrasi lama beku; contoh: `0005_locations.sql`. Tutup berkas
+   dengan `INSERT INTO schema_migration(...) VALUES (...);`.
 2. `packages/db/seed/seed.sql` — tambah menu `master_reason_codes` (induk `master` sudah ada). Haknya ikut
    matriks modul; modul baru perlu baris sendiri di matriks RBAC.
 3. `pnpm db:reset`, lalu regenerasi `schema.ts`: `pnpm --filter @wms/db introspect` → salin

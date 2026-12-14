@@ -259,11 +259,14 @@ export class DrizzleDeliveryRepository implements DeliveryRepository {
 
   async lock(id: string) {
     const typeId = await this.typeId();
-    const locked = await sqlRows<{ id: string }>(this.tx, sql`
+    const locked = await sqlRows<{ id: string }>(
+      this.tx,
+      sql`
       SELECT id FROM operation
       WHERE id = ${id} AND operation_type_id = ${typeId}
       FOR UPDATE
-    `);
+    `,
+    );
     return locked.length > 0;
   }
 

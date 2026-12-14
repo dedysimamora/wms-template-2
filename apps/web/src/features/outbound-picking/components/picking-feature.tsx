@@ -24,13 +24,7 @@ import {
   pickingKeys,
 } from '../services/picking';
 
-export function PickingFeature({
-  canCreate,
-  canEdit,
-}: {
-  canCreate: boolean;
-  canEdit: boolean;
-}) {
+export function PickingFeature({ canCreate, canEdit }: { canCreate: boolean; canEdit: boolean }) {
   const t = useTranslations();
   const qc = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -46,8 +40,7 @@ export function PickingFeature({
 
   const bins = useQuery({
     queryKey: ['master-locations', 'stock'],
-    queryFn: () =>
-      fetchLocations({ page: 1, per_page: 200, type: 'STOCK', is_usable: true }),
+    queryFn: () => fetchLocations({ page: 1, per_page: 200, type: 'STOCK', is_usable: true }),
   });
 
   const list = useQuery({
@@ -69,8 +62,7 @@ export function PickingFeature({
   const fail = (e: unknown) => toast.error(errorText(t, e));
 
   const create = useMutation({
-    mutationFn: () =>
-      createDeliveryApi({ warehouse_id: newWh || warehouses.data?.[0]?.id || '' }),
+    mutationFn: () => createDeliveryApi({ warehouse_id: newWh || warehouses.data?.[0]?.id || '' }),
     onSuccess: (r) => {
       toast.success(t('picking.created'));
       setSelectedId(r.id);
@@ -219,9 +211,7 @@ export function PickingFeature({
                           className="w-40"
                           aria-label={t('picking.bin')}
                           value={binByLine[l.id] ?? ''}
-                          onChange={(e) =>
-                            setBinByLine((s) => ({ ...s, [l.id]: e.target.value }))
-                          }
+                          onChange={(e) => setBinByLine((s) => ({ ...s, [l.id]: e.target.value }))}
                         >
                           <option value="">{t('picking.chooseBin')}</option>
                           {stockBins
@@ -264,7 +254,11 @@ export function PickingFeature({
                     value={qty}
                     onChange={(e) => setQty(e.target.value)}
                   />
-                  <Button type="button" onClick={() => addLine.mutate()} disabled={addLine.isPending}>
+                  <Button
+                    type="button"
+                    onClick={() => addLine.mutate()}
+                    disabled={addLine.isPending}
+                  >
                     {t('picking.addLine')}
                   </Button>
                   <Button

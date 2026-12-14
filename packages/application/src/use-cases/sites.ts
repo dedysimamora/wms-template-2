@@ -10,12 +10,7 @@ import {
   mergeMenuAccess,
   toPermissionMap,
 } from '@wms/domain';
-import type {
-  SiteCreate,
-  SiteUpdate,
-  WarehouseCreate,
-  WarehouseUpdate,
-} from '@wms/contracts';
+import type { SiteCreate, SiteUpdate, WarehouseCreate, WarehouseUpdate } from '@wms/contracts';
 import type { Repos, UnitOfWork } from '../ports';
 import { authorize, isTrue, permissionsOf } from './authorize';
 
@@ -94,12 +89,7 @@ export async function createSite(uow: UnitOfWork, actor: string, input: SiteCrea
   });
 }
 
-export async function updateSite(
-  uow: UnitOfWork,
-  actor: string,
-  id: string,
-  input: SiteUpdate,
-) {
+export async function updateSite(uow: UnitOfWork, actor: string, id: string, input: SiteUpdate) {
   return uow.run(async (r) => {
     await requireMultiSite(r);
     await authorize(r, actor, MENU, 'edit');

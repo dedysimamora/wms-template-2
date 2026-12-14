@@ -18,7 +18,7 @@ Diperiksa terhadap kode: 14 Desember 2026 · branch `enhancement-boilerplate` ·
 | Fitur WMS        | 11 submenu aktif dari 32 submenu target (§2)                                                        |
 | Alur stok        | Receipt, delivery, dan bin-to-bin transfer manual, **hanya produk `traceability = NONE`**           |
 | Migrasi          | `0001`–`0007`. Branch `main` dan server uji coba pemilik masih di `0002` (per 14-12-2026)           |
-| Quality gate     | **Merah** di commit yang diperiksa (§7)                                                             |
+| Quality gate     | Hijau; uji integrasi & smoke belum dijalankan (§7)                                                  |
 | Penggunaan nyata | Server pemilik hanya untuk uji coba. Belum siap data asli, lihat [`roadmap.md`](roadmap.md) Tahap 0 |
 
 ## 2. Menu & halaman
@@ -153,18 +153,13 @@ Ini keadaan slice saat ini, bukan bug. Saat mengerjakan modul terkait, ikuti tar
 
 ## 7. Pengujian & quality gate
 
-Hasil dijalankan pada 14-12-2026 (Node 22, pnpm 10):
+Hasil pada 14-12-2026 (Node 22, pnpm 10):
 
-| Perintah                 | Hasil            | Rincian                                                                                                                                            |
-| ------------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm format:check`      | **Gagal**        | 48 berkas kode belum diformat Prettier                                                                                                             |
-| `pnpm lint`              | **Gagal**        | 2 impor tak terpakai (`ports/index.ts`, `contracts/src/receipts.ts`); 3 error `set-state-in-effect` (`sites-feature.tsx`, `uom-convert-panel.tsx`) |
-| `pnpm type-check`        | **Gagal**        | `packages/application/test/uom.test.ts:69-70` — argumen `active` tidak diisi                                                                       |
-| `pnpm test`              | **Gagal**        | 1 tes: `parity.test.ts` menolak baris penutup `0006` karena `VALUES` ditulis di baris baru. Lulus: domain 14, application 38, web 56, db 2 dari 3  |
-| `pnpm test:integration`  | Belum dijalankan | Docker tidak merespons di mesin pemeriksa                                                                                                          |
-| `pnpm build`, `smoke.sh` | Belum dijalankan | —                                                                                                                                                  |
-
-Untuk `parity.test.ts`: longgarkan regex di tes (`\s+VALUES`), jangan mengubah berkas migrasinya.
+| Perintah                | Hasil            | Rincian                                                                             |
+| ----------------------- | ---------------- | ----------------------------------------------------------------------------------- |
+| `pnpm quality`          | **Lulus**        | format, lint, type-check, tes unit (domain 14, application 38, db 3, web 56), build |
+| `pnpm test:integration` | Belum dijalankan | Docker tidak merespons di mesin pemeriksa                                           |
+| `scripts/smoke.sh`      | Belum dijalankan | Butuh Postgres (Docker)                                                             |
 
 Cakupan tes: unit use-case untuk semua fitur (satu alur sukses per operasi stok), sinkron menu & guard halaman,
 kontras warna, aturan migrasi. Integrasi: migrasi dari nol & upgrade, auth, matriks RBAC, users, locations, products.

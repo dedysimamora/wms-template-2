@@ -1,7 +1,7 @@
 'use client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
@@ -24,19 +24,21 @@ export function UomConvertPanel({ categoryId }: { categoryId?: string }) {
   });
   const rows = list.data?.data ?? [];
   const [qty, setQty] = useState('1');
-  const [from, setFrom] = useState('');
+  const [pickedFrom, setPickedFrom] = useState('');
   const [to, setTo] = useState('');
   const [result, setResult] = useState<string | null>(null);
 
-  useEffect(() => {
-    setFrom('');
+  // Ganti kategori → kosongkan pilihan satuan (qty tetap). Disetel saat render, bukan di effect.
+  const [prevCategoryId, setPrevCategoryId] = useState(categoryId);
+  if (prevCategoryId !== categoryId) {
+    setPrevCategoryId(categoryId);
+    setPickedFrom('');
     setTo('');
     setResult(null);
-  }, [categoryId]);
+  }
 
-  useEffect(() => {
-    if (!from && rows.length) setFrom(rows[0]!.id);
-  }, [from, rows]);
+  // Belum memilih satuan asal → pakai baris pertama.
+  const from = pickedFrom || (rows[0]?.id ?? '');
 
   const run = useMutation({
     mutationFn: () => {
@@ -81,7 +83,7 @@ export function UomConvertPanel({ categoryId }: { categoryId?: string }) {
         <Select
           value={from}
           onChange={(e) => {
-            setFrom(e.target.value);
+            setPickedFrom(e.target.value);
             setTo('');
             setResult(null);
           }}

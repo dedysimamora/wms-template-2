@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createLocation,
-  deleteLocation,
-  listLocations,
-  updateLocation,
-} from '../src';
+import { createLocation, deleteLocation, listLocations, updateLocation } from '../src';
 import { DomainError } from '@wms/domain';
 import { uow, world } from './fakes';
 

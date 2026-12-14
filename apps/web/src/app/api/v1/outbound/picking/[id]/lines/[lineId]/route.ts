@@ -7,12 +7,5 @@ type P = { id: string; lineId: string };
 
 /** DELETE /api/v1/outbound/picking/{id}/lines/{lineId} */
 export const DELETE = authed<P>(async (ctx, { id, lineId }) =>
-  ok(
-    await deleteDeliveryLine(
-      container().uow,
-      ctx.userId,
-      uuid.parse(id),
-      uuid.parse(lineId),
-    ),
-  ),
+  ok(await deleteDeliveryLine(container().uow, ctx.userId, uuid.parse(id), uuid.parse(lineId))),
 );

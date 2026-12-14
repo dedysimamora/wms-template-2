@@ -20,8 +20,7 @@ export const receiptKeys = {
 export const fetchReceipts = (q: Partial<ReceiptListQuery>) =>
   api<ReceiptDto[]>(`${PATH}?${qs(q)}`);
 
-export const fetchReceipt = (id: string) =>
-  api<ReceiptDto>(`${PATH}/${id}`).then((r) => r.data);
+export const fetchReceipt = (id: string) => api<ReceiptDto>(`${PATH}/${id}`).then((r) => r.data);
 
 export const createReceiptApi = (p: ReceiptCreate) =>
   api<ReceiptDto>(PATH, { method: 'POST', json: p }).then((r) => r.data);

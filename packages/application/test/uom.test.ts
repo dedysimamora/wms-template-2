@@ -66,8 +66,12 @@ describe('master_uom', () => {
 
   it('auditor hanya view; staff tanpa akses', async () => {
     const d = uow(world());
-    expect((await listUom(d, 'u3', { page: 1, per_page: 50 })).total).toBeGreaterThan(0);
-    expect(await reason(listUom(d, 'u2', { page: 1, per_page: 50 }))).toBe('FORBIDDEN/');
+    expect(
+      (await listUom(d, 'u3', { page: 1, per_page: 50, active: undefined })).total,
+    ).toBeGreaterThan(0);
+    expect(await reason(listUom(d, 'u2', { page: 1, per_page: 50, active: undefined }))).toBe(
+      'FORBIDDEN/',
+    );
   });
 
   it('hapus referensi saat masih ada sibling → INVALID_REFERENCE', async () => {

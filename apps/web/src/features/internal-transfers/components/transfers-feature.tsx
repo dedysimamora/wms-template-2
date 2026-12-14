@@ -25,13 +25,7 @@ import {
   transferKeys,
 } from '../services/transfers';
 
-export function TransfersFeature({
-  canCreate,
-  canEdit,
-}: {
-  canCreate: boolean;
-  canEdit: boolean;
-}) {
+export function TransfersFeature({ canCreate, canEdit }: { canCreate: boolean; canEdit: boolean }) {
   const t = useTranslations();
   const qc = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -48,8 +42,7 @@ export function TransfersFeature({
 
   const bins = useQuery({
     queryKey: ['master-locations', 'stock'],
-    queryFn: () =>
-      fetchLocations({ page: 1, per_page: 200, type: 'STOCK', is_usable: true }),
+    queryFn: () => fetchLocations({ page: 1, per_page: 200, type: 'STOCK', is_usable: true }),
   });
 
   const list = useQuery({
@@ -71,8 +64,7 @@ export function TransfersFeature({
   const fail = (e: unknown) => toast.error(errorText(t, e));
 
   const create = useMutation({
-    mutationFn: () =>
-      createTransferApi({ warehouse_id: newWh || warehouses.data?.[0]?.id || '' }),
+    mutationFn: () => createTransferApi({ warehouse_id: newWh || warehouses.data?.[0]?.id || '' }),
     onSuccess: (r) => {
       toast.success(t('transfers.created'));
       setSelectedId(r.id);
@@ -139,9 +131,7 @@ export function TransfersFeature({
   const rec = detail.data;
   const stockBins = bins.data?.data ?? [];
   const ready =
-    !!rec &&
-    rec.lines.length > 0 &&
-    rec.lines.every((l) => l.from_location && l.to_location);
+    !!rec && rec.lines.length > 0 && rec.lines.every((l) => l.from_location && l.to_location);
 
   return (
     <>
@@ -319,7 +309,11 @@ export function TransfersFeature({
                     value={qty}
                     onChange={(e) => setQty(e.target.value)}
                   />
-                  <Button type="button" onClick={() => addLine.mutate()} disabled={addLine.isPending}>
+                  <Button
+                    type="button"
+                    onClick={() => addLine.mutate()}
+                    disabled={addLine.isPending}
+                  >
                     {t('transfers.addLine')}
                   </Button>
                   <Button

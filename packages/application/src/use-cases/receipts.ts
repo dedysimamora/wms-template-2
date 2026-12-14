@@ -26,12 +26,20 @@ function utcYear(d: Date): number {
 
 function assertDraft(status: string) {
   if (status !== 'DRAFT')
-    throw new DomainError('BUSINESS_RULE', 'INVALID_TRANSITION', 'Hanya receipt DRAFT yang bisa diubah');
+    throw new DomainError(
+      'BUSINESS_RULE',
+      'INVALID_TRANSITION',
+      'Hanya receipt DRAFT yang bisa diubah',
+    );
 }
 
 function assertNotTrace(productTrace: string) {
   if (productTrace !== 'NONE')
-    throw new DomainError('BUSINESS_RULE', 'NOT_SUPPORTED', 'Traceability produk belum didukung di slice ini');
+    throw new DomainError(
+      'BUSINESS_RULE',
+      'NOT_SUPPORTED',
+      'Traceability produk belum didukung di slice ini',
+    );
 }
 
 async function loadReceipt(r: Parameters<Parameters<UnitOfWork['run']>[0]>[0], id: string) {
@@ -53,7 +61,11 @@ async function qtyBaseForLine(
   if (!productUom || !lineUom || !lineUom.is_active)
     throw new DomainError('NOT_FOUND', 'UOM_NOT_FOUND', 'Satuan tidak ditemukan');
   if (lineUom.category.id !== productUom.category.id)
-    throw new DomainError('BUSINESS_RULE', 'CATEGORY_MISMATCH', 'Satuan harus satu kategori dengan UOM produk');
+    throw new DomainError(
+      'BUSINESS_RULE',
+      'CATEGORY_MISMATCH',
+      'Satuan harus satu kategori dengan UOM produk',
+    );
   const base = convertUomQty(qty, Number(lineUom.ratio_to_ref), Number(productUom.ratio_to_ref));
   return { product, qtyBase: base, lineUom, productUom };
 }
@@ -170,7 +182,12 @@ export async function addReceiptLine(
     if (!product) throw new DomainError('NOT_FOUND', undefined, 'Produk tidak ditemukan');
     assertNotTrace(product.traceability);
     const resolvedUomId = input.uom_id ?? product.uom.id;
-    const { qtyBase, lineUom } = await qtyBaseForLine(r, input.product_id, resolvedUomId, input.qty);
+    const { qtyBase, lineUom } = await qtyBaseForLine(
+      r,
+      input.product_id,
+      resolvedUomId,
+      input.qty,
+    );
     const lineId = await r.receipts.insertLine({
       operationId: receiptId,
       productId: input.product_id,
@@ -224,13 +241,18 @@ export async function submitReceipt(uow: UnitOfWork, actor: string, id: string) 
       throw new DomainError('NOT_FOUND', undefined, 'Receipt tidak ditemukan');
     const before = await loadReceipt(r, id);
     if (before.status !== 'DRAFT')
-      throw new DomainError('BUSINESS_RULE', 'INVALID_TRANSITION', 'Hanya receipt DRAFT yang bisa disubmit');
+      throw new DomainError(
+        'BUSINESS_RULE',
+        'INVALID_TRANSITION',
+        'Hanya receipt DRAFT yang bisa disubmit',
+      );
     if (before.lines.length === 0)
       throw new DomainError('BUSINESS_RULE', undefined, 'Receipt harus punya minimal satu baris');
     const srcLoc =
       (await r.receipts.findSystemLocationId(VIRT_SUPPLIER_CODE)) ??
       (await r.receipts.findOperationTypeByCode(OP_TYPE_CODE))?.default_src_location_id;
-    if (!srcLoc) throw new DomainError('NOT_FOUND', undefined, 'Lokasi VIRT-SUPPLIER tidak ditemukan');
+    if (!srcLoc)
+      throw new DomainError('NOT_FOUND', undefined, 'Lokasi VIRT-SUPPLIER tidak ditemukan');
     for (const line of before.lines) assertNotTrace(line.product.traceability);
     const now = new Date();
     const year = utcYear(now);
@@ -289,9 +311,17 @@ export async function putawayReceiptLine(
       throw new DomainError('NOT_FOUND', undefined, 'Baris tidak ditemukan');
     const loc = await r.locations.findById(locationId);
     if (!loc || !loc.is_usable || loc.type !== 'STOCK')
-      throw new DomainError('BUSINESS_RULE', 'INVALID_BIN', 'Bin harus tipe STOCK dan dapat dipakai');
+      throw new DomainError(
+        'BUSINESS_RULE',
+        'INVALID_BIN',
+        'Bin harus tipe STOCK dan dapat dipakai',
+      );
     if (loc.warehouse?.id !== receipt.warehouse.id)
-      throw new DomainError('BUSINESS_RULE', 'INVALID_BIN', 'Bin harus di gudang receipt yang sama');
+      throw new DomainError(
+        'BUSINESS_RULE',
+        'INVALID_BIN',
+        'Bin harus di gudang receipt yang sama',
+      );
     await r.receipts.updateLinePutaway(lineId, locationId);
     const after = (await r.receipts.findById(receiptId))!;
     await r.audit.log({
@@ -320,11 +350,16 @@ export async function confirmReceipt(uow: UnitOfWork, actor: string, id: string)
     const virtId =
       (await r.receipts.findSystemLocationId(VIRT_SUPPLIER_CODE)) ??
       (await r.receipts.findOperationTypeByCode(OP_TYPE_CODE))?.default_src_location_id;
-    if (!virtId) throw new DomainError('NOT_FOUND', undefined, 'Lokasi VIRT-SUPPLIER tidak ditemukan');
+    if (!virtId)
+      throw new DomainError('NOT_FOUND', undefined, 'Lokasi VIRT-SUPPLIER tidak ditemukan');
     for (const line of before.lines) {
       assertNotTrace(line.product.traceability);
       if (!line.hu || !line.to_location)
-        throw new DomainError('BUSINESS_RULE', undefined, 'Semua baris harus punya LPN dan bin tujuan');
+        throw new DomainError(
+          'BUSINESS_RULE',
+          undefined,
+          'Semua baris harus punya LPN dan bin tujuan',
+        );
     }
     const now = new Date();
     for (const line of before.lines) {

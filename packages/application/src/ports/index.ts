@@ -34,7 +34,6 @@ import type {
   UserDto,
   UserListQuery,
   UserStatus,
-  ReceiptCreate,
   ReceiptDto,
   ReceiptListQuery,
   ReceiptUpdate,
@@ -238,9 +237,12 @@ export interface ReceiptRepository {
   findById(id: string): Promise<ReceiptDto | null>;
   lock(id: string): Promise<boolean>;
   findPartnerById(id: string): Promise<{ id: string; code: string; name: string } | null>;
-  findOperationTypeByCode(
-    code: string,
-  ): Promise<{ id: string; code: string; name: string; default_src_location_id: string | null } | null>;
+  findOperationTypeByCode(code: string): Promise<{
+    id: string;
+    code: string;
+    name: string;
+    default_src_location_id: string | null;
+  } | null>;
   findSystemLocationId(code: string): Promise<string | null>;
   nextDocSeq(scope: string, year: number): Promise<number>;
   insertReceipt(p: {
@@ -363,9 +365,7 @@ export interface TransferRepository {
   list(q: TransferListQuery): Promise<{ rows: TransferDto[]; total: number }>;
   findById(id: string): Promise<TransferDto | null>;
   lock(id: string): Promise<boolean>;
-  findOperationTypeByCode(
-    code: string,
-  ): Promise<{ id: string; code: string; name: string } | null>;
+  findOperationTypeByCode(code: string): Promise<{ id: string; code: string; name: string } | null>;
   nextDocSeq(scope: string, year: number): Promise<number>;
   insertTransfer(p: {
     operationTypeId: string;

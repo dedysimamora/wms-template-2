@@ -6,7 +6,5 @@ export const metadata = { title: 'Deliveries' };
 
 export default async function OutboundDeliveriesPage() {
   const s = await requirePageAccess('outbound_deliveries');
-  return (
-    <DeliveriesFeature canEdit={can(s.permissions, 'outbound_deliveries', 'edit')} />
-  );
+  return <DeliveriesFeature canEdit={can(s.permissions, 'outbound_deliveries', 'edit')} />;
 }

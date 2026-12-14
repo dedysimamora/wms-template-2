@@ -54,17 +54,11 @@ export function DeliveriesFeature({ canEdit }: { canEdit: boolean }) {
               <span>
                 {l.product.code} — {l.qty} {l.uom.code}
               </span>
-              <span className="text-muted-foreground">
-                ← {l.from_location?.code ?? '—'}
-              </span>
+              <span className="text-muted-foreground">← {l.from_location?.code ?? '—'}</span>
             </div>
           ))}
           {canEdit && (
-            <Button
-              type="button"
-              onClick={() => confirm.mutate(r.id)}
-              disabled={confirm.isPending}
-            >
+            <Button type="button" onClick={() => confirm.mutate(r.id)} disabled={confirm.isPending}>
               {t('deliveries.confirm')}
             </Button>
           )}

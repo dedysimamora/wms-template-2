@@ -809,8 +809,7 @@ export function uow(w: World): UnitOfWork {
       },
       addQuantAvailable: async (p) => {
         const ex = w.quants.find(
-          (q) =>
-            q.productId === p.productId && q.locationId === p.locationId && q.huId === p.huId,
+          (q) => q.productId === p.productId && q.locationId === p.locationId && q.huId === p.huId,
         );
         if (ex) ex.qty = String(Number(ex.qty) + Number(p.qty));
         else w.quants.push({ ...p });
@@ -1078,10 +1077,7 @@ export function uow(w: World): UnitOfWork {
       },
       addQuantAvailable: async (p) => {
         const ex = w.quants.find(
-          (q) =>
-            q.productId === p.productId &&
-            q.locationId === p.locationId &&
-            q.huId === p.huId,
+          (q) => q.productId === p.productId && q.locationId === p.locationId && q.huId === p.huId,
         );
         if (ex) ex.qty = String(Number(ex.qty) + Number(p.qty));
         else w.quants.push({ ...p });
@@ -1127,8 +1123,7 @@ export function uow(w: World): UnitOfWork {
             uom: p.uom,
           };
         });
-        if (q.warehouse_id)
-          rows = rows.filter((r) => r.location.warehouse?.id === q.warehouse_id);
+        if (q.warehouse_id) rows = rows.filter((r) => r.location.warehouse?.id === q.warehouse_id);
         if (q.location_id) rows = rows.filter((r) => r.location.id === q.location_id);
         if (q.product_id) rows = rows.filter((r) => r.product.id === q.product_id);
         if (q.status) rows = rows.filter((r) => r.status === q.status);
