@@ -51,9 +51,10 @@ export const ERROR_REASONS = [
   // locations
   'INVALID_PARENT',
   'SYSTEM_LOCATION',
-  // inbound
+  // inbound / outbound
   'INVALID_BIN',
   'NOT_SUPPORTED',
   'INVALID_TRANSITION',
+  'INSUFFICIENT_STOCK',
 ] as const;
 export type ErrorReason = (typeof ERROR_REASONS)[number];

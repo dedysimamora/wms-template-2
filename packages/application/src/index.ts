@@ -8,4 +8,6 @@ export * from './use-cases/uom';
 export * from './use-cases/sites';
 export * from './use-cases/locations';
 export * from './use-cases/receipts';
+export * from './use-cases/deliveries';
+export * from './use-cases/transfers';
 export * from './use-cases/stock';

@@ -44,6 +44,14 @@ import type {
   ReceiptUpdate,
   PutawayListQuery,
   PutawayReceiptDto,
+  DeliveryDto,
+  DeliveryListQuery,
+  DeliveryQueueDto,
+  DeliveryQueueQuery,
+  DeliveryUpdate,
+  TransferDto,
+  TransferListQuery,
+  TransferUpdate,
 } from '@wms/contracts';
 
 export interface Clock {
@@ -302,6 +310,128 @@ export interface ReceiptRepository {
   }): Promise<void>;
 }
 
+// ── Outbound: Deliveries ─────────────────────────────────────────────────────
+export interface DeliveryRepository {
+  list(q: DeliveryListQuery): Promise<{ rows: DeliveryDto[]; total: number }>;
+  listQueue(q: DeliveryQueueQuery): Promise<{ rows: DeliveryQueueDto[]; total: number }>;
+  findById(id: string): Promise<DeliveryDto | null>;
+  lock(id: string): Promise<boolean>;
+  findPartnerById(id: string): Promise<{ id: string; code: string; name: string } | null>;
+  findOperationTypeByCode(code: string): Promise<{
+    id: string;
+    code: string;
+    name: string;
+    default_dest_location_id: string | null;
+  } | null>;
+  findSystemLocationId(code: string): Promise<string | null>;
+  nextDocSeq(scope: string, year: number): Promise<number>;
+  insertDelivery(p: {
+    operationTypeId: string;
+    refNo: string;
+    warehouseId: string;
+    partnerId: string | null;
+    note: string | null;
+    createdBy: string;
+  }): Promise<string>;
+  updateDeliveryHeader(id: string, p: DeliveryUpdate): Promise<void>;
+  cancelDelivery(id: string, actor: string): Promise<void>;
+  insertLine(p: {
+    operationId: string;
+    productId: string;
+    qty: string;
+    qtyBase: string;
+    uomId: string;
+  }): Promise<string>;
+  deleteLine(lineId: string, operationId: string): Promise<void>;
+  setLineFromLocation(lineId: string, locationId: string): Promise<void>;
+  markReady(id: string, at: Date): Promise<void>;
+  markConfirmed(id: string, at: Date): Promise<void>;
+  setLineDone(lineId: string, qtyDoneBase: string): Promise<void>;
+  /** Qty AVAILABLE di bin untuk produk (tanpa lock). */
+  availableQtyAt(productId: string, locationId: string): Promise<number>;
+  /**
+   * Kurangi quant AVAILABLE di bin (FOR UPDATE). null bila stok kurang.
+   * Mengembalikan potongan per HU yang dikonsumsi.
+   */
+  consumeAvailable(p: {
+    productId: string;
+    locationId: string;
+    qty: string;
+  }): Promise<Array<{ huId: string | null; qty: string }> | null>;
+  markHuShipped(huId: string, locationId: string): Promise<void>;
+  insertStockMove(p: {
+    operationId: string;
+    productId: string;
+    huId: string | null;
+    fromLocationId: string;
+    toLocationId: string;
+    fromStatus: 'AVAILABLE';
+    toStatus: 'AVAILABLE';
+    qty: string;
+    uomId: string;
+    userId: string;
+    movedAt: Date;
+  }): Promise<void>;
+}
+
+// ── Internal: Transfers ──────────────────────────────────────────────────────
+export interface TransferRepository {
+  list(q: TransferListQuery): Promise<{ rows: TransferDto[]; total: number }>;
+  findById(id: string): Promise<TransferDto | null>;
+  lock(id: string): Promise<boolean>;
+  findOperationTypeByCode(
+    code: string,
+  ): Promise<{ id: string; code: string; name: string } | null>;
+  nextDocSeq(scope: string, year: number): Promise<number>;
+  insertTransfer(p: {
+    operationTypeId: string;
+    refNo: string;
+    warehouseId: string;
+    note: string | null;
+    createdBy: string;
+  }): Promise<string>;
+  updateTransferHeader(id: string, p: TransferUpdate): Promise<void>;
+  cancelTransfer(id: string, actor: string): Promise<void>;
+  insertLine(p: {
+    operationId: string;
+    productId: string;
+    qty: string;
+    qtyBase: string;
+    uomId: string;
+  }): Promise<string>;
+  deleteLine(lineId: string, operationId: string): Promise<void>;
+  setLineFromLocation(lineId: string, locationId: string): Promise<void>;
+  setLineToLocation(lineId: string, locationId: string): Promise<void>;
+  markConfirmed(id: string, at: Date): Promise<void>;
+  setLineDone(lineId: string, qtyDoneBase: string): Promise<void>;
+  availableQtyAt(productId: string, locationId: string): Promise<number>;
+  consumeAvailable(p: {
+    productId: string;
+    locationId: string;
+    qty: string;
+  }): Promise<Array<{ huId: string | null; qty: string }> | null>;
+  addQuantAvailable(p: {
+    productId: string;
+    locationId: string;
+    huId: string | null;
+    qty: string;
+  }): Promise<void>;
+  moveHu(huId: string, locationId: string): Promise<void>;
+  insertStockMove(p: {
+    operationId: string;
+    productId: string;
+    huId: string | null;
+    fromLocationId: string;
+    toLocationId: string;
+    fromStatus: 'AVAILABLE';
+    toStatus: 'AVAILABLE';
+    qty: string;
+    uomId: string;
+    userId: string;
+    movedAt: Date;
+  }): Promise<void>;
+}
+
 // ── Inventory: Stock on Hand ─────────────────────────────────────────────────
 export interface StockRepository {
   list(q: StockListQuery): Promise<{ rows: StockQuantDto[]; total: number }>;
@@ -321,6 +451,8 @@ export type Repos = {
   sites: SiteRepository;
   locations: LocationRepository;
   receipts: ReceiptRepository;
+  deliveries: DeliveryRepository;
+  transfers: TransferRepository;
   stock: StockRepository;
 };
 

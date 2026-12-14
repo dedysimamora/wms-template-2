@@ -34,6 +34,18 @@ export const NAV: NavItem[] = [
     children: [leaf('/inbound/receipts'), leaf('/inbound/putaway')],
   },
   {
+    key: 'outbound',
+    icon: 'box',
+    titleKey: 'nav.outbound',
+    children: [leaf('/outbound/picking'), leaf('/outbound/deliveries')],
+  },
+  {
+    key: 'internal',
+    icon: 'box',
+    titleKey: 'nav.internal',
+    children: [leaf('/internal/transfers')],
+  },
+  {
     key: 'inventory',
     icon: 'box',
     titleKey: 'nav.inventory',

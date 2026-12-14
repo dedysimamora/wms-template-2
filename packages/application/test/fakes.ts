@@ -10,12 +10,15 @@ import type {
   UserRecord,
 } from '../src';
 import type {
+  DeliveryDto,
+  DeliveryQueueDto,
   LocationDto,
   ProductDto,
   ReceiptDto,
   PutawayReceiptDto,
   SampleItemDto,
   SiteDto,
+  TransferDto,
   UomCategoryDto,
   UomDto,
   WarehouseDto,
@@ -81,6 +84,8 @@ export type World = {
   warehouses: WarehouseDto[];
   locations: LocationDto[];
   receipts: ReceiptDto[];
+  deliveries: DeliveryDto[];
+  transfers: TransferDto[];
   partners: Array<{ id: string; code: string; name: string }>;
   docSeq: Record<string, number>;
   hus: Array<{
@@ -90,8 +95,20 @@ export type World = {
     productId: string | null;
     locationId: string | null;
   }>;
-  quants: Array<{ productId: string; locationId: string; huId: string; qty: string }>;
+  quants: Array<{
+    productId: string;
+    locationId: string;
+    huId: string | null;
+    qty: string;
+  }>;
   operationTypeRcv: { id: string; code: string; name: string; default_src_location_id: string };
+  operationTypeOut: {
+    id: string;
+    code: string;
+    name: string;
+    default_dest_location_id: string;
+  };
+  operationTypeTrf: { id: string; code: string; name: string };
   /** key → isi file yang "tersimpan" di FakeStorage. */
   files: Map<string, Uint8Array>;
 };
@@ -126,6 +143,9 @@ export function world(): World {
         { menuCode: 'master_locations', ...flags(true, true, true, true) },
         { menuCode: 'inbound_receipts', ...flags(true, true, true, true) },
         { menuCode: 'inbound_putaway', ...flags(true, true, true, true) },
+        { menuCode: 'outbound_picking', ...flags(true, true, true, true) },
+        { menuCode: 'outbound_deliveries', ...flags(true, true, true, true) },
+        { menuCode: 'internal_transfers', ...flags(true, true, true, true) },
         { menuCode: 'inventory_stock', ...flags(true, true, true, true) },
       ],
       u2: [{ menuCode: 'sample_items', ...flags(true, true, true, false) }],
@@ -243,6 +263,17 @@ export function world(): World {
         created_at: '2026-01-01T00:00:00Z',
       },
       {
+        id: 'loc-sys-cust',
+        warehouse: null,
+        code: 'VIRT-CUSTOMER',
+        parent_id: null,
+        type: 'VIRTUAL_CUSTOMER',
+        is_system: true,
+        is_usable: true,
+        used: false,
+        created_at: '2026-01-01T00:00:00Z',
+      },
+      {
         id: 'loc-stock-1',
         warehouse: { id: 'wh-1', code: 'WH1', name: 'Main Warehouse' },
         code: 'A-01-01-01',
@@ -253,9 +284,25 @@ export function world(): World {
         used: false,
         created_at: '2026-01-01T00:00:00Z',
       },
+      {
+        id: 'loc-stock-2',
+        warehouse: { id: 'wh-1', code: 'WH1', name: 'Main Warehouse' },
+        code: 'A-01-01-02',
+        parent_id: null,
+        type: 'STOCK',
+        is_system: false,
+        is_usable: true,
+        used: false,
+        created_at: '2026-01-01T00:00:00Z',
+      },
     ],
-    partners: [{ id: 'partner-sup', code: 'SUP-TEST', name: 'Test Supplier' }],
+    partners: [
+      { id: 'partner-sup', code: 'SUP-TEST', name: 'Test Supplier' },
+      { id: 'partner-cust', code: 'CUST-TEST', name: 'Test Customer' },
+    ],
     receipts: [],
+    deliveries: [],
+    transfers: [],
     docSeq: {},
     hus: [],
     quants: [],
@@ -264,6 +311,17 @@ export function world(): World {
       code: 'RCV_SUPPLIER',
       name: 'Receipt from Supplier',
       default_src_location_id: 'loc-sys-sup',
+    },
+    operationTypeOut: {
+      id: 'optype-out',
+      code: 'OUT_DELIVERY',
+      name: 'Customer Delivery',
+      default_dest_location_id: 'loc-sys-cust',
+    },
+    operationTypeTrf: {
+      id: 'optype-trf',
+      code: 'INT_TRANSFER',
+      name: 'Bin-to-Bin Transfer',
     },
     files: new Map(),
   };
@@ -785,6 +843,282 @@ export function uow(w: World): UnitOfWork {
         );
         if (ex) ex.qty = String(Number(ex.qty) + Number(p.qty));
         else w.quants.push({ ...p });
+      },
+      insertStockMove: async () => {},
+    },
+    deliveries: {
+      list: async (q) => {
+        let rows = [...w.deliveries];
+        if (q.status) rows = rows.filter((r) => r.status === q.status);
+        if (q.warehouse_id) rows = rows.filter((r) => r.warehouse.id === q.warehouse_id);
+        if (q.q) rows = rows.filter((r) => r.ref_no.includes(q.q!));
+        return { rows, total: rows.length };
+      },
+      listQueue: async (q) => {
+        let rows = w.deliveries.filter(
+          (r) => r.status === 'READY' && r.submitted_at,
+        ) as DeliveryQueueDto[];
+        if (q.warehouse_id) rows = rows.filter((r) => r.warehouse.id === q.warehouse_id);
+        return { rows, total: rows.length };
+      },
+      findById: async (id) => w.deliveries.find((r) => r.id === id) ?? null,
+      lock: async (id) => w.deliveries.some((r) => r.id === id),
+      findPartnerById: async (id) => w.partners.find((p) => p.id === id) ?? null,
+      findOperationTypeByCode: async (code) =>
+        code === w.operationTypeOut.code ? w.operationTypeOut : null,
+      findSystemLocationId: async (code) =>
+        w.locations.find((l) => l.code === code && l.is_system)?.id ?? null,
+      nextDocSeq: async (scope, year) => {
+        const k = `${scope}:${year}`;
+        w.docSeq[k] = (w.docSeq[k] ?? 0) + 1;
+        return w.docSeq[k]!;
+      },
+      insertDelivery: async (p) => {
+        const wh = w.warehouses.find((x) => x.id === p.warehouseId)!;
+        const id = `dlv-${w.deliveries.length + 1}`;
+        w.deliveries.push({
+          id,
+          ref_no: p.refNo,
+          status: 'DRAFT',
+          warehouse: { id: wh.id, code: wh.code, name: wh.name },
+          partner: p.partnerId
+            ? (() => {
+                const pt = w.partners.find((x) => x.id === p.partnerId)!;
+                return { id: pt.id, code: pt.code, name: pt.name };
+              })()
+            : null,
+          operation_type: {
+            id: w.operationTypeOut.id,
+            code: w.operationTypeOut.code,
+            name: w.operationTypeOut.name,
+          },
+          lines: [],
+          submitted_at: null,
+          confirmed_at: null,
+          created_at: new Date().toISOString(),
+        });
+        return id;
+      },
+      updateDeliveryHeader: async (id, p) => {
+        const r = w.deliveries.find((x) => x.id === id)!;
+        if (p.partner_id !== undefined) {
+          r.partner = p.partner_id
+            ? (() => {
+                const pt = w.partners.find((x) => x.id === p.partner_id)!;
+                return { id: pt.id, code: pt.code, name: pt.name };
+              })()
+            : null;
+        }
+      },
+      cancelDelivery: async (id) => {
+        const r = w.deliveries.find((x) => x.id === id)!;
+        r.status = 'CANCELLED';
+        r.lines.forEach((l) => (l.status = 'CANCELLED'));
+      },
+      insertLine: async (p) => {
+        const r = w.deliveries.find((x) => x.id === p.operationId)!;
+        const prod = w.products.find((x) => x.id === p.productId)!;
+        const um = w.uoms.find((x) => x.id === p.uomId)!;
+        const lineId = `${r.id}-l${r.lines.length + 1}`;
+        r.lines.push({
+          id: lineId,
+          product: {
+            id: prod.id,
+            code: prod.code,
+            name: prod.name,
+            traceability: prod.traceability,
+          },
+          qty: p.qty,
+          qty_base: p.qtyBase,
+          uom: { id: um.id, code: um.code, name: um.name },
+          hu: null,
+          from_location: null,
+          status: 'PENDING',
+        });
+        return lineId;
+      },
+      deleteLine: async (lineId, operationId) => {
+        const r = w.deliveries.find((x) => x.id === operationId)!;
+        r.lines = r.lines.filter((l) => l.id !== lineId);
+      },
+      setLineFromLocation: async (lineId, locationId) => {
+        const loc = w.locations.find((l) => l.id === locationId)!;
+        const line = w.deliveries.flatMap((r) => r.lines).find((l) => l.id === lineId)!;
+        line.from_location = { id: loc.id, code: loc.code };
+      },
+      markReady: async (id, at) => {
+        const r = w.deliveries.find((x) => x.id === id)!;
+        r.status = 'READY';
+        r.submitted_at = at.toISOString();
+      },
+      markConfirmed: async (id, at) => {
+        const r = w.deliveries.find((x) => x.id === id)!;
+        r.status = 'DONE';
+        r.confirmed_at = at.toISOString();
+      },
+      setLineDone: async (lineId, qtyDoneBase) => {
+        const line = w.deliveries.flatMap((r) => r.lines).find((l) => l.id === lineId)!;
+        line.status = 'DONE';
+        void qtyDoneBase;
+      },
+      availableQtyAt: async (productId, locationId) =>
+        w.quants
+          .filter((q) => q.productId === productId && q.locationId === locationId)
+          .reduce((s, q) => s + Number(q.qty), 0),
+      consumeAvailable: async (p) => {
+        const need = Number(p.qty);
+        const candidates = w.quants.filter(
+          (q) => q.productId === p.productId && q.locationId === p.locationId,
+        );
+        const total = candidates.reduce((s, q) => s + Number(q.qty), 0);
+        if (total + 1e-9 < need) return null;
+        let remaining = need;
+        const parts: Array<{ huId: string | null; qty: string }> = [];
+        for (const q of [...candidates]) {
+          if (remaining <= 1e-9) break;
+          const take = Math.min(Number(q.qty), remaining);
+          const left = Number(q.qty) - take;
+          if (left <= 1e-9) w.quants = w.quants.filter((x) => x !== q);
+          else q.qty = String(left);
+          parts.push({ huId: q.huId, qty: String(take) });
+          remaining -= take;
+        }
+        return parts;
+      },
+      markHuShipped: async (huId, locationId) => {
+        const hu = w.hus.find((h) => h.id === huId)!;
+        hu.status = 'SHIPPED';
+        hu.locationId = locationId;
+      },
+      insertStockMove: async () => {},
+    },
+    transfers: {
+      list: async (q) => {
+        let rows = [...w.transfers];
+        if (q.status) rows = rows.filter((r) => r.status === q.status);
+        if (q.warehouse_id) rows = rows.filter((r) => r.warehouse.id === q.warehouse_id);
+        if (q.q) rows = rows.filter((r) => r.ref_no.includes(q.q!));
+        return { rows, total: rows.length };
+      },
+      findById: async (id) => w.transfers.find((r) => r.id === id) ?? null,
+      lock: async (id) => w.transfers.some((r) => r.id === id),
+      findOperationTypeByCode: async (code) =>
+        code === w.operationTypeTrf.code ? w.operationTypeTrf : null,
+      nextDocSeq: async (scope, year) => {
+        const k = `${scope}:${year}`;
+        w.docSeq[k] = (w.docSeq[k] ?? 0) + 1;
+        return w.docSeq[k]!;
+      },
+      insertTransfer: async (p) => {
+        const wh = w.warehouses.find((x) => x.id === p.warehouseId)!;
+        const id = `trf-${w.transfers.length + 1}`;
+        w.transfers.push({
+          id,
+          ref_no: p.refNo,
+          status: 'DRAFT',
+          warehouse: { id: wh.id, code: wh.code, name: wh.name },
+          operation_type: {
+            id: w.operationTypeTrf.id,
+            code: w.operationTypeTrf.code,
+            name: w.operationTypeTrf.name,
+          },
+          lines: [],
+          confirmed_at: null,
+          created_at: new Date().toISOString(),
+        });
+        return id;
+      },
+      updateTransferHeader: async () => {},
+      cancelTransfer: async (id) => {
+        const r = w.transfers.find((x) => x.id === id)!;
+        r.status = 'CANCELLED';
+        r.lines.forEach((l) => (l.status = 'CANCELLED'));
+      },
+      insertLine: async (p) => {
+        const r = w.transfers.find((x) => x.id === p.operationId)!;
+        const prod = w.products.find((x) => x.id === p.productId)!;
+        const um = w.uoms.find((x) => x.id === p.uomId)!;
+        const lineId = `${r.id}-l${r.lines.length + 1}`;
+        r.lines.push({
+          id: lineId,
+          product: {
+            id: prod.id,
+            code: prod.code,
+            name: prod.name,
+            traceability: prod.traceability,
+          },
+          qty: p.qty,
+          qty_base: p.qtyBase,
+          uom: { id: um.id, code: um.code, name: um.name },
+          hu: null,
+          from_location: null,
+          to_location: null,
+          status: 'PENDING',
+        });
+        return lineId;
+      },
+      deleteLine: async (lineId, operationId) => {
+        const r = w.transfers.find((x) => x.id === operationId)!;
+        r.lines = r.lines.filter((l) => l.id !== lineId);
+      },
+      setLineFromLocation: async (lineId, locationId) => {
+        const loc = w.locations.find((l) => l.id === locationId)!;
+        const line = w.transfers.flatMap((r) => r.lines).find((l) => l.id === lineId)!;
+        line.from_location = { id: loc.id, code: loc.code };
+      },
+      setLineToLocation: async (lineId, locationId) => {
+        const loc = w.locations.find((l) => l.id === locationId)!;
+        const line = w.transfers.flatMap((r) => r.lines).find((l) => l.id === lineId)!;
+        line.to_location = { id: loc.id, code: loc.code };
+      },
+      markConfirmed: async (id, at) => {
+        const r = w.transfers.find((x) => x.id === id)!;
+        r.status = 'DONE';
+        r.confirmed_at = at.toISOString();
+      },
+      setLineDone: async (lineId, qtyDoneBase) => {
+        const line = w.transfers.flatMap((r) => r.lines).find((l) => l.id === lineId)!;
+        line.status = 'DONE';
+        void qtyDoneBase;
+      },
+      availableQtyAt: async (productId, locationId) =>
+        w.quants
+          .filter((q) => q.productId === productId && q.locationId === locationId)
+          .reduce((s, q) => s + Number(q.qty), 0),
+      consumeAvailable: async (p) => {
+        const need = Number(p.qty);
+        const candidates = w.quants.filter(
+          (q) => q.productId === p.productId && q.locationId === p.locationId,
+        );
+        const total = candidates.reduce((s, q) => s + Number(q.qty), 0);
+        if (total + 1e-9 < need) return null;
+        let remaining = need;
+        const parts: Array<{ huId: string | null; qty: string }> = [];
+        for (const q of [...candidates]) {
+          if (remaining <= 1e-9) break;
+          const take = Math.min(Number(q.qty), remaining);
+          const left = Number(q.qty) - take;
+          if (left <= 1e-9) w.quants = w.quants.filter((x) => x !== q);
+          else q.qty = String(left);
+          parts.push({ huId: q.huId, qty: String(take) });
+          remaining -= take;
+        }
+        return parts;
+      },
+      addQuantAvailable: async (p) => {
+        const ex = w.quants.find(
+          (q) =>
+            q.productId === p.productId &&
+            q.locationId === p.locationId &&
+            q.huId === p.huId,
+        );
+        if (ex) ex.qty = String(Number(ex.qty) + Number(p.qty));
+        else w.quants.push({ ...p });
+      },
+      moveHu: async (huId, locationId) => {
+        const hu = w.hus.find((h) => h.id === huId)!;
+        hu.locationId = locationId;
+        hu.status = 'INTACT';
       },
       insertStockMove: async () => {},
     },

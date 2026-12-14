@@ -8,3 +8,5 @@ export * from './sites';
 export * from './locations';
 export * from './stock';
 export * from './receipts';
+export * from './deliveries';
+export * from './transfers';
