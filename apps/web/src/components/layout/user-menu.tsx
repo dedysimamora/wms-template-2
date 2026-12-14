@@ -40,7 +40,7 @@ export function UserMenu({ name, roles }: { name: string; roles: string[] }) {
       label={t('account')}
       variant="ghost"
       size="sm"
-      className="h-10 gap-2.5 px-1.5 sm:pr-3"
+      className="h-(--control-h) gap-2.5 px-1.5 sm:pr-3"
       menuClassName="w-60"
       trigger={
         <>

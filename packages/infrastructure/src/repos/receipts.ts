@@ -171,7 +171,7 @@ export class DrizzleReceiptRepository implements ReceiptRepository {
       .innerJoin(operationType, eq(operationType.id, operation.operationTypeId))
       .leftJoin(partner, eq(partner.id, operation.partnerId))
       .where(where)
-      .orderBy(desc(operation.createdAt))
+      .orderBy(desc(operation.createdAt), asc(operation.id))
       .limit(per)
       .offset((page - 1) * per);
     const linesByOp = await loadLines(
@@ -210,7 +210,7 @@ export class DrizzleReceiptRepository implements ReceiptRepository {
       .from(operation)
       .innerJoin(warehouse, eq(warehouse.id, operation.warehouseId))
       .where(where)
-      .orderBy(asc(operation.submittedAt))
+      .orderBy(asc(operation.submittedAt), asc(operation.id))
       .limit(per)
       .offset((page - 1) * per);
     const linesByOp = await loadLines(

@@ -1,18 +1,59 @@
-import type { FormHTMLAttributes, ReactNode } from 'react';
+'use client';
+import { useTranslations } from 'next-intl';
+import { useId, type FormHTMLAttributes, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 
-/** Kartu form/panel desktop (pola yang sama dengan form master M0–M3). */
-export function FormPanel({ className, ...props }: FormHTMLAttributes<HTMLFormElement>) {
+/**
+ * Form tambah data. Satu pola untuk semua halaman: tombol "… baru" di kanan atas `PageHeader` membuka
+ * panel ini di atas tabel, ditutup dengan `FormActions`.
+ */
+export function FormPanel({
+  className,
+  title,
+  children,
+  ...props
+}: Omit<FormHTMLAttributes<HTMLFormElement>, 'title'> & { title: string }) {
+  const id = useId();
   return (
     <form
-      noValidate
-      className={cn(
-        'mb-6 grid gap-4 rounded-xl border border-border bg-surface-2/40 p-4 md:grid-cols-4 md:p-5',
-        className,
-      )}
+      aria-labelledby={id}
+      className={cn('mb-6 grid gap-4 border-y border-border-strong py-5 md:grid-cols-4', className)}
       {...props}
-    />
+    >
+      <h2 id={id} className="text-base font-semibold tracking-tight md:col-span-4">
+        {title}
+      </h2>
+      {children}
+    </form>
+  );
+}
+
+/** Kaki `FormPanel`: batal + simpan, rata kanan. */
+export function FormActions({
+  onCancel,
+  cancelLabel,
+  submitLabel,
+  pending,
+  disabled,
+}: {
+  onCancel: () => void;
+  cancelLabel?: string;
+  submitLabel?: string;
+  pending: boolean;
+  disabled?: boolean;
+}) {
+  const t = useTranslations('app');
+  return (
+    <div className="flex justify-end gap-2 md:col-span-4">
+      <Button type="button" variant="secondary" onClick={onCancel}>
+        {cancelLabel ?? t('cancel')}
+      </Button>
+      <Button type="submit" loading={pending} disabled={disabled}>
+        {submitLabel ?? t('save')}
+      </Button>
+    </div>
   );
 }
 

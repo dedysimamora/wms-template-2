@@ -160,7 +160,7 @@ export function MenuItem({
         onSelect();
       }}
       className={cn(
-        'flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left outline-none hover:bg-surface-2 focus-visible:bg-surface-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+        'flex min-h-(--control-icon) w-full items-center gap-2.5 rounded-lg px-2.5 text-left outline-none hover:bg-surface-2 focus-visible:bg-surface-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
         tone === 'danger' && 'text-danger-fg hover:bg-danger-bg focus-visible:bg-danger-bg',
       )}
     >

@@ -25,10 +25,10 @@ ON CONFLICT (key) DO NOTHING;
 -- Tambah halaman baru = tambah baris di sini + di katalog FE (apps/web/src/config/app.config.ts).
 -- =============================================================
 INSERT INTO menu (code, name, route, parent_id, icon, sort_order) VALUES
-  ('inbound',   'Inbound',        NULL, NULL, 'box',      2),
-  ('outbound',  'Outbound',       NULL, NULL, 'box',      3),
-  ('internal',  'Internal',       NULL, NULL, 'box',      4),
-  ('inventory', 'Inventory',      NULL, NULL, 'box',      5),
+  ('inbound',   'Inbound',        NULL, NULL, 'arrow-down-to-line',      2),
+  ('outbound',  'Outbound',       NULL, NULL, 'truck',      3),
+  ('internal',  'Internal',       NULL, NULL, 'arrow-left-right',      4),
+  ('inventory', 'Inventory',      NULL, NULL, 'boxes',      5),
   ('master',    'Master Data',    NULL, NULL, 'database', 6),
   ('admin',     'Administration', NULL, NULL, 'shield',   9)
 ON CONFLICT (code) DO NOTHING;

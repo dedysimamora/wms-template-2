@@ -13,6 +13,8 @@ import type {
 } from '@wms/contracts';
 import type { UnitOfWork } from '../ports';
 import { authorize } from './authorize';
+import { huAtDest, planHus } from './hu-identity';
+import { ledgerUomId } from './ledger-uom';
 
 const MENU_PICKING = 'outbound_picking';
 const MENU_DELIVERIES = 'outbound_deliveries';
@@ -357,6 +359,7 @@ export async function confirmDelivery(uow: UnitOfWork, actor: string, id: string
         throw new DomainError('BUSINESS_RULE', undefined, 'Semua baris harus punya bin sumber');
     }
     const now = new Date();
+    const taken = [];
     for (const line of before.lines) {
       const consumed = await r.deliveries.consumeAvailable({
         productId: line.product.id,
@@ -369,24 +372,26 @@ export async function confirmDelivery(uow: UnitOfWork, actor: string, id: string
           'INSUFFICIENT_STOCK',
           'Stok AVAILABLE tidak cukup saat konfirmasi',
         );
-      for (const part of consumed) {
-        await r.deliveries.insertStockMove({
-          operationId: id,
-          productId: line.product.id,
-          huId: part.huId,
-          fromLocationId: line.from_location!.id,
-          toLocationId: virtId,
-          fromStatus: 'AVAILABLE',
-          toStatus: 'AVAILABLE',
-          qty: part.qty,
-          uomId: line.uom.id,
-          userId: actor,
-          movedAt: now,
-        });
-        if (part.huId) await r.deliveries.markHuShipped(part.huId, virtId);
-      }
+      const uomId = await ledgerUomId(r, line.product.id);
+      taken.push(...consumed.map((part) => ({ ...part, line, uomId, destId: virtId })));
       await r.deliveries.setLineDone(line.id, line.qty_base);
     }
+    const plan = await planHus(taken, (huId) => r.deliveries.huHasStock(huId));
+    for (const part of taken)
+      await r.deliveries.insertStockMove({
+        operationId: id,
+        productId: part.line.product.id,
+        huId: huAtDest(plan, part),
+        fromLocationId: part.line.from_location!.id,
+        toLocationId: part.destId,
+        fromStatus: 'AVAILABLE',
+        toStatus: 'AVAILABLE',
+        qty: part.qty,
+        uomId: part.uomId,
+        userId: actor,
+        movedAt: now,
+      });
+    for (const huId of plan.whole.keys()) await r.deliveries.closeHu(huId, 'SHIPPED');
     await r.deliveries.markConfirmed(id, now);
     const after = (await r.deliveries.findById(id))!;
     await r.audit.log({

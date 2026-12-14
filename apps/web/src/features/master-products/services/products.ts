@@ -1,5 +1,5 @@
 'use client';
-import type { ProductCreate, ProductDto, ProductListQuery } from '@wms/contracts';
+import type { ProductCreate, ProductDto, ProductListQuery, ProductOptionDto } from '@wms/contracts';
 import { qs } from '@/lib/qs';
 import { api } from '@/services/http';
 
@@ -13,6 +13,17 @@ export const productKeys = {
 
 export const fetchProducts = (q: Partial<ProductListQuery>) =>
   api<ProductDto[]>(`${PATH}?${qs(q)}`);
+
+/**
+ * Produk yang barcode atau Product ID-nya PERSIS sama dengan `code`, atau `undefined`. Pencocokan dilakukan
+ * server, dan boleh untuk role operasional yang tidak punya menu Produk.
+ */
+export async function findProductByCode(code: string): Promise<ProductOptionDto | undefined> {
+  const c = code.trim();
+  if (!c) return undefined;
+  const { data } = await api<ProductOptionDto | null>(`${PATH}?${qs({ options: true, code: c })}`);
+  return data ?? undefined;
+}
 
 /**
  * Kirim multipart/form-data (field teks + file gambar opsional). Content-Type TIDAK diset manual —

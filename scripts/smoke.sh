@@ -54,6 +54,7 @@ check 'admin: kode duplikat → 409' "$(call a POST /api/v1/master/locations "$L
 check 'admin: payload invalid → 400' "$(call a POST /api/v1/master/locations '{"code":""}')" 400 'VALIDATION_ERROR'
 check 'admin: list + cari'        "$(call a GET '/api/v1/master/locations?q=smoke')" 200 '"total":1'
 check 'admin: patch'              "$(call a PATCH "/api/v1/master/locations/$ID" '{"is_usable":false}')" 200 '"is_usable":false'
+check 'admin: halaman Beranda'    "$(page a /)" 200
 check 'admin: halaman Locations'  "$(page a /master/locations)" 200
 check 'admin: daftar user'        "$(call a GET /api/v1/admin/users)" 200 '"username":"staff"'
 check 'admin: halaman Users'      "$(page a /admin/users)" 200

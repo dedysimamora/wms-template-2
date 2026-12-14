@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { can, menuCodeFromRoute } from '@wms/domain';
-import { NAV, type NavItem } from '@/config/app.config';
+import { HOME, NAV, type NavItem } from '@/config/app.config';
 import { buildAuthorizedNavigation } from '@/lib/authz/navigation';
 import { menuForPath } from '@/lib/authz/route-access';
 
@@ -23,6 +23,11 @@ describe('sinkron katalog menu FE ↔ seed (frontend §2.1, test-delivery §7)',
     for (const i of flatten(NAV).filter((x) => x.href))
       expect(menuCodeFromRoute(i.href!), i.href).toBe(i.key);
   });
+  it('ikon tiap menu induk berbeda (ikon = penanda)', () => {
+    const icons = [HOME, ...NAV].map((i) => i.icon);
+    expect(icons).not.toContain(undefined);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
   it('route → menu (longest-prefix); rute asing = undefined (deny)', () => {
     expect(menuForPath('/admin/users')).toBe('admin_users');
     expect(menuForPath('/admin/users/123')).toBe('admin_users');
@@ -36,6 +41,7 @@ describe('sinkron katalog menu FE ↔ seed (frontend §2.1, test-delivery §7)',
     expect(menuForPath('/outbound/deliveries')).toBe('outbound_deliveries');
     expect(menuForPath('/internal/transfers')).toBe('internal_transfers');
     expect(menuForPath('/inventory/stock')).toBe('inventory_stock');
+    expect(menuForPath('/')).toBeNull();
     expect(menuForPath('/change-password')).toBeNull();
     expect(menuForPath('/rahasia')).toBeUndefined();
   });
@@ -64,7 +70,10 @@ describe('guard wajib per page (frontend §6.3, pengganti lint require-page-guar
     expect(/requirePageAccess\(|requireSession\(/.test(src)).toBe(true);
   });
   it('page (protected) ber-menu memakai requirePageAccess, bukan hanya sesi', () => {
-    for (const p of pages.filter((x) => x.includes('(protected)')))
+    // Beranda tidak ber-menu: angkanya dari API yang memeriksa RBAC sendiri.
+    const home = path.join(appDir, '(protected)/page.tsx');
+    expect(pages).toContain(home);
+    for (const p of pages.filter((x) => x !== home))
       expect(readFileSync(p, 'utf8'), p).toMatch(/requirePageAccess\(/);
   });
 });

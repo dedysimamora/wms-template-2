@@ -10,6 +10,7 @@ import type {
   ProductCreate,
   ProductDto,
   ProductListQuery,
+  ProductOptionDto,
   RoleDto,
   LocationCreate,
   LocationDto,
@@ -159,6 +160,8 @@ export type ProductInsert = Omit<ProductCreate, 'uom_code'> & {
 export interface ProductRepository {
   list(q: ProductListQuery): Promise<{ rows: ProductDto[]; total: number }>;
   findById(id: string): Promise<ProductDto | null>;
+  /** Produk yang barcode-nya, atau Product ID-nya (huruf besar/kecil bebas), persis sama; barcode didahulukan. */
+  findOptionByCode(code: string): Promise<ProductOptionDto | null>;
   /** id UOM aktif berdasarkan kode (PCS, KG, ...) — null bila tidak ada / nonaktif. */
   uomIdByCode(code: string): Promise<string | null>;
   barcodeExists(barcode: string): Promise<boolean>;
@@ -344,7 +347,10 @@ export interface DeliveryRepository {
     locationId: string;
     qty: string;
   }): Promise<Array<{ huId: string | null; qty: string }> | null>;
-  markHuShipped(huId: string, locationId: string): Promise<void>;
+  /** Apakah LPN masih berisi stok, di bin dan status mana pun. */
+  huHasStock(huId: string): Promise<boolean>;
+  /** LPN terkirim utuh (SHIPPED) atau habis (EMPTY); lokasinya dikosongkan. */
+  closeHu(huId: string, status: 'SHIPPED' | 'EMPTY'): Promise<void>;
   insertStockMove(p: {
     operationId: string;
     productId: string;
@@ -400,6 +406,11 @@ export interface TransferRepository {
     huId: string | null;
     qty: string;
   }): Promise<void>;
+  /** Apakah LPN masih berisi stok, di bin dan status mana pun. */
+  huHasStock(huId: string): Promise<boolean>;
+  /** LPN terkirim utuh (SHIPPED) atau habis (EMPTY); lokasinya dikosongkan. */
+  closeHu(huId: string, status: 'SHIPPED' | 'EMPTY'): Promise<void>;
+  /** LPN utuh pindah bin. */
   moveHu(huId: string, locationId: string): Promise<void>;
   insertStockMove(p: {
     operationId: string;

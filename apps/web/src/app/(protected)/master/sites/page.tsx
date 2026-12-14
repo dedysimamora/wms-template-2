@@ -1,8 +1,9 @@
 import { can } from '@wms/domain';
 import { SitesFeature } from '@/features/master-sites';
 import { requirePageAccess } from '@/server/guards';
+import { pageTitle } from '@/server/page-title';
 
-export const metadata = { title: 'Sites & Warehouses' };
+export const generateMetadata = pageTitle('master_sites');
 
 export default async function MasterSitesPage() {
   const s = await requirePageAccess('master_sites');

@@ -99,6 +99,14 @@ export type World = {
     huId: string | null;
     qty: string;
   }>;
+  /** Ledger: yang perlu diperiksa tes saja. */
+  moves: Array<{
+    huId: string | null;
+    fromLocationId: string;
+    toLocationId: string;
+    qty: string;
+    uomId: string;
+  }>;
   operationTypeRcv: { id: string; code: string; name: string; default_src_location_id: string };
   operationTypeOut: {
     id: string;
@@ -308,6 +316,7 @@ export function world(): World {
     docSeq: {},
     hus: [],
     quants: [],
+    moves: [],
     operationTypeRcv: {
       id: 'optype-rcv',
       code: 'RCV_SUPPLIER',
@@ -422,6 +431,12 @@ export function uow(w: World): UnitOfWork {
         return { rows, total: rows.length };
       },
       findById: async (id) => w.products.find((p) => p.id === id) ?? null,
+      findOptionByCode: async (code) => {
+        const p =
+          w.products.find((x) => x.barcode === code) ??
+          w.products.find((x) => x.code === code.toUpperCase());
+        return p ? { id: p.id, code: p.code, name: p.name } : null;
+      },
       uomIdByCode: async (code) => UOMS[code]?.id ?? null,
       barcodeExists: async (b) => w.products.some((p) => p.barcode === b),
       insert: async (p, by) => {
@@ -814,7 +829,9 @@ export function uow(w: World): UnitOfWork {
         if (ex) ex.qty = String(Number(ex.qty) + Number(p.qty));
         else w.quants.push({ ...p });
       },
-      insertStockMove: async () => {},
+      insertStockMove: async ({ huId, fromLocationId, toLocationId, qty, uomId }) => {
+        w.moves.push({ huId, fromLocationId, toLocationId, qty, uomId });
+      },
     },
     deliveries: {
       list: async (q) => {
@@ -955,12 +972,15 @@ export function uow(w: World): UnitOfWork {
         }
         return parts;
       },
-      markHuShipped: async (huId, locationId) => {
+      huHasStock: async (huId) => w.quants.some((q) => q.huId === huId),
+      closeHu: async (huId, status) => {
         const hu = w.hus.find((h) => h.id === huId)!;
-        hu.status = 'SHIPPED';
-        hu.locationId = locationId;
+        hu.status = status;
+        hu.locationId = null;
       },
-      insertStockMove: async () => {},
+      insertStockMove: async ({ huId, fromLocationId, toLocationId, qty, uomId }) => {
+        w.moves.push({ huId, fromLocationId, toLocationId, qty, uomId });
+      },
     },
     transfers: {
       list: async (q) => {
@@ -1082,12 +1102,20 @@ export function uow(w: World): UnitOfWork {
         if (ex) ex.qty = String(Number(ex.qty) + Number(p.qty));
         else w.quants.push({ ...p });
       },
+      huHasStock: async (huId) => w.quants.some((q) => q.huId === huId),
+      closeHu: async (huId, status) => {
+        const hu = w.hus.find((h) => h.id === huId)!;
+        hu.status = status;
+        hu.locationId = null;
+      },
       moveHu: async (huId, locationId) => {
         const hu = w.hus.find((h) => h.id === huId)!;
         hu.locationId = locationId;
         hu.status = 'INTACT';
       },
-      insertStockMove: async () => {},
+      insertStockMove: async ({ huId, fromLocationId, toLocationId, qty, uomId }) => {
+        w.moves.push({ huId, fromLocationId, toLocationId, qty, uomId });
+      },
     },
     stock: {
       list: async (q) => {

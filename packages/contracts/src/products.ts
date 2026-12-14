@@ -66,3 +66,10 @@ export type ProductDto = {
   created_at: string;
   updated_at: string;
 };
+
+/** GET /master/products?options=true&code= — kode hasil scan/ketik: barcode atau Product ID, harus persis. */
+export const productLookupQuery = z.object({ code: z.string().trim().min(1).max(100) });
+export type ProductLookupQuery = z.infer<typeof productLookupQuery>;
+
+/** Identitas produk untuk baris dokumen; tanpa data master lain, karena terbuka untuk role operasional. */
+export type ProductOptionDto = { id: string; code: string; name: string };

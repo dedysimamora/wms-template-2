@@ -12,6 +12,7 @@ import type {
 } from '@wms/contracts';
 import type { UnitOfWork } from '../ports';
 import { authorize } from './authorize';
+import { ledgerUomId } from './ledger-uom';
 
 const MENU_RECEIPTS = 'inbound_receipts';
 const MENU_PUTAWAY = 'inbound_putaway';
@@ -378,7 +379,7 @@ export async function confirmReceipt(uow: UnitOfWork, actor: string, id: string)
         fromStatus: null,
         toStatus: 'AVAILABLE',
         qty: line.qty_base,
-        uomId: line.uom.id,
+        uomId: await ledgerUomId(r, line.product.id),
         userId: actor,
         movedAt: now,
       });

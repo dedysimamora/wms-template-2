@@ -32,12 +32,12 @@ reservasi, FEFO, batch/serial, adjustment, laporan, handheld, worker, ERP.
 - Bahasa dokumen, komentar, dan pesan error: Indonesia. Nama kode: Inggris. Istilah ikut glossary (requirements §2).
 - Pakai ID stabil dari docs (`FR-*`, `BR-*`, `AC-*`, `D-*`) bila relevan.
 
-| Untuk menulis…             | Salin pola dari                                                                          |
-| -------------------------- | ---------------------------------------------------------------------------------------- |
-| Halaman CRUD master        | `locations` di tiap lapisan (FE: `features/master-locations`)                            |
-| Operasi stok multi-langkah | `receipts` (FE: `inbound-receipts` + `inbound-putaway`); perhatikan celah G-1 sampai G-3 |
-| Upload file                | `products` (`FileStorage` + kompensasi bila transaksi gagal)                             |
-| Lookup lintas menu         | `listWarehouseOptions` di `use-cases/sites.ts`                                           |
+| Untuk menulis…             | Salin pola dari                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Halaman CRUD master        | `locations` di tiap lapisan (FE: `features/master-locations`)                                                      |
+| Operasi stok multi-langkah | `receipts` (FE: `inbound-receipts` + `inbound-putaway`, komponen bersama di `features/shared`)                     |
+| Upload file                | `products` (`FileStorage` + kompensasi bila transaksi gagal)                                                       |
+| Lookup lintas menu         | `listBinOptions` di `use-cases/locations.ts`: `authorizeAnyView` + DTO ringkas, rute master dengan `?options=true` |
 
 ## Tech stack (terkunci)
 
@@ -47,16 +47,16 @@ next-themes · TanStack Query · react-hook-form · Tailwind 4. Alasan: `docs/ad
 
 ## Peta kode & aturan lapisan
 
-| Paket                     | Isi                                                                | Aturan                                                     |
-| ------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `packages/domain`         | RBAC bitmask, `DomainError(code, reason)`, konversi UOM, timezone  | Tanpa dependensi                                           |
-| `packages/contracts`      | zod schema + DTO, katalog `ERROR_REASONS`                          | Hanya zod                                                  |
-| `packages/application`    | Port (interface repo) + use-case                                   | Hanya domain + contracts                                   |
-| `packages/infrastructure` | Repo Drizzle, UnitOfWork, argon2/jose, storage, `createContainer`  | Tanpa Next/React                                           |
-| `packages/db`             | `migrations/*.sql`, `seed/seed.sql`, `src/schema.ts`               | SQL = sumber kebenaran; `schema.ts` digenerate             |
-| `packages/config`         | Validasi environment                                               | Hanya zod                                                  |
-| `apps/web`                | Next.js adapter: pages, `/api/v1`, features, design system         | Tiap `page.tsx` terlindung wajib `requirePageAccess` (tes) |
-| `deploy/`                 | `docker-compose.yml` (postgres → migrate → web), `wms.env.example` | `deploy/*.env` tak di-commit                               |
+| Paket                     | Isi                                                                | Aturan                                                                            |
+| ------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `packages/domain`         | RBAC bitmask, `DomainError(code, reason)`, konversi UOM, timezone  | Tanpa dependensi                                                                  |
+| `packages/contracts`      | zod schema + DTO, katalog `ERROR_REASONS`                          | Hanya zod                                                                         |
+| `packages/application`    | Port (interface repo) + use-case                                   | Hanya domain + contracts                                                          |
+| `packages/infrastructure` | Repo Drizzle, UnitOfWork, argon2/jose, storage, `createContainer`  | Tanpa Next/React                                                                  |
+| `packages/db`             | `migrations/*.sql`, `seed/seed.sql`, `src/schema.ts`               | SQL = sumber kebenaran; `schema.ts` digenerate                                    |
+| `packages/config`         | Validasi environment                                               | Hanya zod                                                                         |
+| `apps/web`                | Next.js adapter: pages, `/api/v1`, features, design system         | Tiap `page.tsx` terlindung wajib `requirePageAccess` (tes), kecuali Beranda (`/`) |
+| `deploy/`                 | `docker-compose.yml` (postgres → migrate → web), `wms.env.example` | `deploy/*.env` tak di-commit                                                      |
 
 Arah dependensi (ditegakkan ESLint): `domain` ← `contracts` ← `application` ← `infrastructure` ← `apps/web`.
 
@@ -80,7 +80,8 @@ User seed: `admin` (ADMIN) dan `staff` (STAFF), password awal `ChangeMe123!` (wa
 1. **RBAC deny-by-default, ditegakkan server-side di setiap use-case** (`authorize(r, actor, menuCode, aksi)` di
    dalam `uow.run`), hanya untuk user ACTIVE. UI menyembunyikan tombol hanya sebagai kenyamanan.
 2. **Menu = katalog statis FE** (`app.config.ts`) == `menu.code` di seed (dijaga `test/menu-sync.test.ts`);
-   `menu.code` = route dengan `/`,`-` → `_`. Guard RBAC di tiap `page.tsx`, bukan di layout.
+   `menu.code` = route dengan `/`,`-` → `_`. Guard RBAC di tiap `page.tsx`, bukan di layout. Ikon tiap menu
+   induk wajib berbeda (tes). Beranda (`HOME`) bukan menu DB: cukup sesi, angkanya dari API yang memeriksa RBAC.
 3. **Satu aksi = satu transaksi** (`uow.run`); audit_log ditulis di transaksi yang sama; `audit_log` immutable.
 4. **Use-case tidak tahu HTTP/Next/Drizzle**; route handler tidak berisi aturan bisnis.
 5. **Error** = `DomainError(code, reason)` → adapter HTTP memetakan ke status + envelope; reason baru = tambah di
@@ -89,8 +90,9 @@ User seed: `admin` (ADMIN) dan `staff` (STAFF), password awal `ChangeMe123!` (wa
    diam-diam. Perubahan schema = file baru (berikutnya `0008`) + entri journal + naikkan `SCHEMA_MAX_VERSION`.
 7. **Waktu disimpan UTC**; rahasia & TTL di env (bukan DB); branding di `apps/web/brands/` (bukan DB).
 8. **Stok hanya berubah lewat confirm operasi**, atomik: `quant` (stok saat ini) dan `stock_move` (ledger) ditulis di
-   transaksi yang sama. Jangan mengubah `quant` dari tempat lain.
-9. **Qty stok selalu base UOM** = UOM produk. UOM transaksi hanya ada di `operation_line`.
+   transaksi yang sama. Jangan mengubah `quant` dari tempat lain. LPN hanya ikut bila utuh (`planHus`, D-19/D-30).
+9. **Qty stok selalu base UOM** = UOM produk, termasuk `stock_move.uom_id` (`ledgerUomId`). UOM transaksi hanya ada di
+   `operation_line`.
 10. **Urutan kunci:** baris `operation` (`FOR UPDATE`) dulu, baru `quant`. Cek ulang status & stok setelah terkunci.
     Protokol lengkap saat reservasi dibuat: behavioral A-5.
 
@@ -109,7 +111,21 @@ User seed: `admin` (ADMIN) dan `staff` (STAFF), password awal `ChangeMe123!` (wa
 - `pnpm dev` terus memuat ulang halaman? Cache dev basi: hentikan server, hapus `apps/web/.next/dev`, jalankan lagi.
 - Jangan memanggil `setState` langsung di `useEffect` (ditolak lint): hitung saat render, atau pasang `key` agar form terisi
   ulang (contoh: `SiteForm` di `features/master-sites`).
-- Komponen memakai token warna semantik; warna literal ditolak lint.
+- Pilihan layar yang perlu tahan refresh/Back (dokumen atau detail yang dibuka) memakai `useUrlParam` (`lib/url-param.ts`),
+  bukan `useState`.
+- Status, jumlah, dan kode selalu lewat `StatusBadge` (teks dari `status.*`), `Qty`, dan `CodeText` di `components/blocks`,
+  bukan teks polos. Input qty menolak bentuk ribuan seperti `1.500` (`looksLikeThousands`), karena terbaca 1,5.
+- Tambah data = tombol di `PageHeader` yang membuka `FormPanel` + `Field` + `FormActions` (`features/shared/panel.tsx`), bukan
+  form di bawah tabel. Placeholder bukan pengganti label; isian di filter atau sel tabel wajib `aria-label`.
+- Satu tombol primer per panel: aksi yang memajukan pekerjaan (di dokumen: `DocumentAction`). Tombol lain `secondary`/`ghost`.
+  Dialog hapus selalu `variant: 'destructive'` dengan `confirmLabel` yang menyebut aksinya.
+- Gaya visual datar (frontend §4.6): pisahkan bagian dengan garis, bukan kartu berkotak atau bayangan. `shadow-popover` hanya untuk
+  menu, dialog, dan laci.
+- Tabel menyesuaikan **lebar tabelnya**, bukan layar (`tableFrame` = container query): kolom sekunder `hidden @xl:table-cell`, isinya
+  ditulis ulang di bawah kolom utama dengan `NarrowLine`. Jangan memakai `min-w-*` atau `sm:`/`md:` di kolom.
+- Scan baris dokumen hanya lewat `AddLineForm`: kode diantrekan, yang gagal tertulis sampai ditutup. Jangan mematikan tombol submitnya,
+  karena Enter dari scanner ikut mati.
+- Komponen memakai token warna semantik; warna literal, palet Tailwind (`teal-700`), dan `bg-muted`/`bg-card` ditolak lint.
 
 ## Definisi selesai
 

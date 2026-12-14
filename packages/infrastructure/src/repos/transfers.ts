@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, sql } from 'drizzle-orm';
 import { schema } from '@wms/db';
 import type {
   TransferDto,
@@ -9,6 +9,7 @@ import type {
 import type { TransferRepository } from '@wms/application';
 import type { Tx } from './tx';
 import { nextDocSeq } from './doc-counter';
+import { closeHu, huHasStock } from './handling-unit';
 import { rows as sqlRows } from './sql';
 
 const { operation, operationLine, operationType, warehouse, handlingUnit, stockMove, quant } =
@@ -175,7 +176,7 @@ export class DrizzleTransferRepository implements TransferRepository {
       .innerJoin(warehouse, eq(warehouse.id, operation.warehouseId))
       .innerJoin(operationType, eq(operationType.id, operation.operationTypeId))
       .where(where)
-      .orderBy(desc(operation.createdAt))
+      .orderBy(desc(operation.createdAt), asc(operation.id))
       .limit(per)
       .offset((page - 1) * per);
     const linesByOp = await loadLines(
@@ -418,6 +419,14 @@ export class DrizzleTransferRepository implements TransferRepository {
       )
       DO UPDATE SET qty = quant.qty + EXCLUDED.qty
     `);
+  }
+
+  huHasStock(huId: string) {
+    return huHasStock(this.tx, huId);
+  }
+
+  closeHu(huId: string, status: 'SHIPPED' | 'EMPTY') {
+    return closeHu(this.tx, huId, status);
   }
 
   async moveHu(huId: string, locationId: string) {

@@ -1,8 +1,9 @@
 import { can } from '@wms/domain';
 import { TransfersFeature } from '@/features/internal-transfers';
 import { requirePageAccess } from '@/server/guards';
+import { pageTitle } from '@/server/page-title';
 
-export const metadata = { title: 'Transfers' };
+export const generateMetadata = pageTitle('internal_transfers');
 
 export default async function InternalTransfersPage() {
   const s = await requirePageAccess('internal_transfers');

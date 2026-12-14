@@ -1,18 +1,31 @@
 'use client';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Fragment, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { lastPage } from '@/lib/paging';
 import { errorKey } from '@/services/http';
 import { EmptyState } from './page-header';
 
-/** Kelas bersama tabel (dipakai juga oleh tabel rakitan sendiri di fitur) agar gaya seragam. */
-export const tableFrame = 'relative overflow-x-auto rounded-xl border border-border bg-surface-1';
+/**
+ * Kelas bersama tabel (dipakai juga oleh tabel rakitan sendiri di fitur) agar gaya seragam. Tanpa kotak:
+ * kolom pertama dan terakhir rata dengan judul halaman. Baris panel (`colSpan`) tetap punya jarak dalam.
+ *
+ * Tabel sempit (ponsel, atau setengah halaman): bingkai ini container query, jadi kolom mengikuti lebar tabel, bukan layar.
+ * Kolom sekunder memakai `hidden @xl:table-cell`, dan isinya ditulis ulang di bawah kolom utama dengan `NarrowLine`.
+ */
+export const tableFrame =
+  '@container relative overflow-x-auto [&_:is(td,th):not([colspan]):first-child]:pl-0 [&_:is(td,th):not([colspan]):last-child]:pr-0';
 export const tableHead =
-  'border-b border-border bg-surface-2/60 text-left text-xs font-medium text-muted-foreground';
+  'border-b border-border-strong text-left text-xs font-medium text-muted-foreground';
 export const tableRow =
   'border-t border-border align-middle transition-colors duration-(--duration-fast) first:border-t-0 hover:bg-surface-2/50';
+
+/** Baris kedua di sel utama; hanya tampil saat kolom aslinya disembunyikan (`@xl`). */
+export function NarrowLine({ children }: { children: ReactNode }) {
+  return <div className="text-sm text-muted-foreground @xl:hidden">{children}</div>;
+}
 
 export type Column<T> = {
   key: string;
@@ -20,6 +33,24 @@ export type Column<T> = {
   cell: (row: T) => ReactNode;
   className?: string;
 };
+
+/** Gagal memuat + tombol coba lagi — jangan pernah menampilkan error sebagai data kosong. */
+export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const t = useTranslations();
+  return (
+    <EmptyState
+      icon={TriangleAlert}
+      title={t(errorKey(error))}
+      action={
+        onRetry && (
+          <Button variant="secondary" onClick={onRetry}>
+            {t('app.retry')}
+          </Button>
+        )
+      }
+    />
+  );
+}
 
 /** DataTable (frontend §4.4): state loading/empty/error/stale + pagination + baris expandable. */
 export function DataTable<T>({
@@ -53,21 +84,9 @@ export function DataTable<T>({
   expanded?: (row: T) => ReactNode | null;
   caption?: string;
 }) {
-  const t = useTranslations();
-  if (error)
-    return (
-      <EmptyState
-        title={t(errorKey(error))}
-        action={
-          onRetry && (
-            <Button variant="secondary" onClick={onRetry}>
-              {t('app.retry')}
-            </Button>
-          )
-        }
-      />
-    );
-  if (!loading && rows && rows.length === 0) return <EmptyState title={emptyTitle} />;
+  if (error) return <ErrorState error={error} onRetry={onRetry} />;
+  // total > 0 tetapi halaman ini kosong = sedang pindah halaman (useClampPage), bukan data kosong.
+  if (!loading && rows && rows.length === 0 && !total) return <EmptyState title={emptyTitle} />;
   return (
     <div className={tableFrame} aria-busy={fetching || loading}>
       <table className="w-full text-sm">
@@ -141,16 +160,15 @@ export function Pager({
 }) {
   const t = useTranslations();
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-1.5 text-sm text-muted-foreground">
+    <div className="flex items-center justify-between gap-3 border-t border-border py-1.5 text-sm text-muted-foreground">
       <span className="tabular">{t('app.items', { n: total })}</span>
       <div className="flex items-center gap-1">
         <span className="mr-2 hidden tabular sm:inline">
-          {t('app.pageOf', { page, pages: Math.max(1, Math.ceil(total / perPage)) })}
+          {t('app.pageOf', { page, pages: lastPage(total, perPage) })}
         </span>
         <Button
           size="icon"
           variant="ghost"
-          className="size-10"
           aria-label={t('app.prev')}
           disabled={page <= 1}
           onClick={() => onPage(page - 1)}
@@ -160,7 +178,6 @@ export function Pager({
         <Button
           size="icon"
           variant="ghost"
-          className="size-10"
           aria-label={t('app.next')}
           disabled={page * perPage >= total}
           onClick={() => onPage(page + 1)}

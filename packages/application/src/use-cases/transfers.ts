@@ -13,6 +13,8 @@ import type {
 } from '@wms/contracts';
 import type { UnitOfWork } from '../ports';
 import { authorize } from './authorize';
+import { huAtDest, planHus } from './hu-identity';
+import { ledgerUomId } from './ledger-uom';
 
 const MENU = 'internal_transfers';
 const OP_TYPE_CODE = 'INT_TRANSFER';
@@ -351,6 +353,7 @@ export async function confirmTransfer(uow: UnitOfWork, actor: string, id: string
         );
     }
     const now = new Date();
+    const taken = [];
     for (const line of before.lines) {
       const consumed = await r.transfers.consumeAvailable({
         productId: line.product.id,
@@ -363,30 +366,37 @@ export async function confirmTransfer(uow: UnitOfWork, actor: string, id: string
           'INSUFFICIENT_STOCK',
           'Stok AVAILABLE tidak cukup saat konfirmasi',
         );
-      for (const part of consumed) {
-        await r.transfers.addQuantAvailable({
-          productId: line.product.id,
-          locationId: line.to_location!.id,
-          huId: part.huId,
-          qty: part.qty,
-        });
-        await r.transfers.insertStockMove({
-          operationId: id,
-          productId: line.product.id,
-          huId: part.huId,
-          fromLocationId: line.from_location!.id,
-          toLocationId: line.to_location!.id,
-          fromStatus: 'AVAILABLE',
-          toStatus: 'AVAILABLE',
-          qty: part.qty,
-          uomId: line.uom.id,
-          userId: actor,
-          movedAt: now,
-        });
-        if (part.huId) await r.transfers.moveHu(part.huId, line.to_location!.id);
-      }
+      const uomId = await ledgerUomId(r, line.product.id);
+      taken.push(
+        ...consumed.map((part) => ({ ...part, line, uomId, destId: line.to_location!.id })),
+      );
       await r.transfers.setLineDone(line.id, line.qty_base);
     }
+    const plan = await planHus(taken, (huId) => r.transfers.huHasStock(huId));
+    for (const part of taken) {
+      const huId = huAtDest(plan, part);
+      await r.transfers.addQuantAvailable({
+        productId: part.line.product.id,
+        locationId: part.destId,
+        huId,
+        qty: part.qty,
+      });
+      await r.transfers.insertStockMove({
+        operationId: id,
+        productId: part.line.product.id,
+        huId,
+        fromLocationId: part.line.from_location!.id,
+        toLocationId: part.destId,
+        fromStatus: 'AVAILABLE',
+        toStatus: 'AVAILABLE',
+        qty: part.qty,
+        uomId: part.uomId,
+        userId: actor,
+        movedAt: now,
+      });
+    }
+    for (const [huId, destId] of plan.whole) await r.transfers.moveHu(huId, destId);
+    for (const huId of plan.emptied) await r.transfers.closeHu(huId, 'EMPTY');
     await r.transfers.markConfirmed(id, now);
     const after = (await r.transfers.findById(id))!;
     await r.audit.log({

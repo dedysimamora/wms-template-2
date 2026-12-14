@@ -28,8 +28,8 @@ FEFO, batch/serial, adjustment, laporan, handheld, dan integrasi ERP.
 | Admin     | `/admin/users`                                                          | penuh | tidak bisa (403)  |
 
 `/master/locations` adalah **pola CRUD acuan** untuk halaman baru. STAFF sama haknya dengan OPERATOR; matriks enam role
-ada di `packages/db/seed/seed.sql` §4. Catatan: STAFF belum bisa menyelesaikan alur operasi karena lookup produk & bin
-masih butuh akses Master (celah G-1 di status implementasi). Untuk mencoba alur lengkap, pakai `admin`.
+ada di `packages/db/seed/seed.sql` §4. STAFF bisa menyelesaikan semua alur operasi: produk dan bin
+dicari lewat lookup ringkas, tanpa hak ke menu Master.
 
 User awal (seed): `admin` dan `staff`, password awal keduanya **`ChangeMe123!`** — wajib diganti
 saat login pertama. Seed juga mengisi produk uji `TEST-*` dan transaksi contoh `MOCK-*`, jadi ketiga alur stok bisa
@@ -71,7 +71,7 @@ dengan `.env.example` (bila tertinggal, `/api/ready` gagal).
 ```
 apps/web                      Next.js = adapter (UI + HTTP). Tidak berisi aturan bisnis.
   src/app/(public)            login, change-password
-  src/app/(protected)         halaman ber-sesi; SETIAP page.tsx wajib requirePageAccess('<menu>')
+  src/app/(protected)         halaman ber-sesi; SETIAP page.tsx wajib requirePageAccess('<menu>'), kecuali Beranda
   src/app/api/v1              route handler: validasi zod → panggil use-case → envelope JSON
   src/features/<fitur>        komponen client + services (panggilan API) per fitur
   src/components              design system (ui/, blocks/, layout/)
@@ -153,11 +153,12 @@ Contoh: halaman **Reason Codes** di `/master/reason-codes` → `menu.code` = `ma
 **Frontend**
 
 9. `apps/web/src/app/api/v1/<route>/route.ts` — `authed()` + `parseQuery/parseBody` + use-case.
-10. `apps/web/src/config/app.config.ts` — tambah `leaf('/master/reason-codes')` (dan grup induk + ikon bila baru).
+10. `apps/web/src/config/app.config.ts` — tambah `leaf('/master/reason-codes')` (dan grup induk + ikon yang belum
+    dipakai bila baru).
 11. `apps/web/src/messages/{id,en}.json` — `nav.master_reason_codes`, teks fitur, `errors.<REASON>` baru.
 12. `apps/web/src/features/<fitur>/` — `services/` (API + query keys) + `components/` (list/form).
 13. `apps/web/src/app/(protected)/master/reason-codes/page.tsx` — `requirePageAccess('master_reason_codes')`
-    - hak per aksi.
+    - hak per aksi, dan judul tab dari `pageTitle('master_reason_codes')`.
 14. Sesuaikan angka di tes: jumlah menu di `apps/web/test/menu-sync.test.ts`; versi schema & jumlah menu di
     `packages/db/test/migrate.int.test.ts`.
 15. `pnpm quality` (tes `menu-sync` gagal bila katalog FE ≠ seed atau page lupa memanggil guard).

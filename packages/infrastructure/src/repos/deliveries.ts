@@ -11,6 +11,7 @@ import type {
 import type { DeliveryRepository } from '@wms/application';
 import type { Tx } from './tx';
 import { nextDocSeq } from './doc-counter';
+import { closeHu, huHasStock } from './handling-unit';
 import { rows as sqlRows } from './sql';
 
 const {
@@ -171,7 +172,7 @@ export class DrizzleDeliveryRepository implements DeliveryRepository {
       .innerJoin(operationType, eq(operationType.id, operation.operationTypeId))
       .leftJoin(partner, eq(partner.id, operation.partnerId))
       .where(where)
-      .orderBy(desc(operation.createdAt))
+      .orderBy(desc(operation.createdAt), asc(operation.id))
       .limit(per)
       .offset((page - 1) * per);
     const linesByOp = await loadLines(
@@ -207,7 +208,7 @@ export class DrizzleDeliveryRepository implements DeliveryRepository {
       .from(operation)
       .innerJoin(warehouse, eq(warehouse.id, operation.warehouseId))
       .where(where)
-      .orderBy(asc(operation.submittedAt))
+      .orderBy(asc(operation.submittedAt), asc(operation.id))
       .limit(per)
       .offset((page - 1) * per);
     const linesByOp = await loadLines(
@@ -464,11 +465,12 @@ export class DrizzleDeliveryRepository implements DeliveryRepository {
     return parts;
   }
 
-  async markHuShipped(huId: string, locationId: string) {
-    await this.tx
-      .update(handlingUnit)
-      .set({ status: 'SHIPPED', locationId })
-      .where(eq(handlingUnit.id, huId));
+  huHasStock(huId: string) {
+    return huHasStock(this.tx, huId);
+  }
+
+  closeHu(huId: string, status: 'SHIPPED' | 'EMPTY') {
+    return closeHu(this.tx, huId, status);
   }
 
   async insertStockMove(p: {

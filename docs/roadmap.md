@@ -23,10 +23,10 @@ yang sudah ada di [`status-implementasi.md`](status-implementasi.md).
 Sebaiknya sebelum fitur baru, karena semua modul stok berikutnya menumpuk di atas kode ini.
 
 - [x] Hijaukan quality gate: format, lint, type-check, `parity.test.ts` (14-12-2026)
-- [ ] Jalankan `pnpm test:integration` dan `scripts/smoke.sh` (butuh Docker)
-- [ ] G-1 Lookup produk & bin yang boleh diakses role operasional (pola: `listWarehouseOptions`, `listUomOptions`)
-- [ ] G-2 `stock_move.uom_id` = UOM produk
-- [ ] G-3 LPN yang diambil sebagian tidak ikut `SHIPPED`/pindah (behavioral D-19, D-30)
+- [x] Jalankan `pnpm test:integration` dan `scripts/smoke.sh` (butuh Docker)
+- [x] G-1 Lookup produk & bin yang boleh diakses role operasional (`findProductOption`, `listBinOptions`)
+- [x] G-2 `stock_move.uom_id` = UOM produk
+- [x] G-3 LPN yang diambil sebagian tidak ikut `SHIPPED`/pindah (behavioral D-19, D-30)
 - [ ] G-4 Migrasi baru: trigger immutable & CHECK untuk `stock_move`
 - [ ] G-6 Batal receipt (API + UI); tombol batal untuk delivery & transfer
 - [ ] G-7 Lokasi "dipakai" ikut menghitung stok & operasi
@@ -72,7 +72,7 @@ Sebaiknya sebelum fitur baru, karena semua modul stok berikutnya menumpuk di ata
 - [ ] Reports: stok, ledger, traceability (API §10)
 - [ ] Audit Log, Roles, Access Control (API §11)
 - [ ] App Settings & Operation Types (API §9; `configuration`)
-- [ ] Dashboard
+- [ ] Dashboard KPI (`dashboard`, API §11.6). Beranda sederhana berisi hitungan antrean sudah ada di `/`
 
 ## Tahap 5 — Integrasi & kesiapan produksi (M5)
 

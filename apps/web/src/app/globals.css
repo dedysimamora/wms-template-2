@@ -2,8 +2,8 @@
 @import '../brand/tokens.css';
 
 /* =====================================================================
-   Design System v0.2 "Calm workspace" (frontend §4). Komponen HANYA memakai token semantik.
-   Kanvas (--background) = sidebar & latar; lembar konten = --surface-1; isian halus = --surface-2/3.
+   Design System v0.3 "Datar" (frontend §4). Komponen HANYA memakai token semantik.
+   Kanvas (--background) = sidebar & latar; area konten = --surface-1; isian halus = --surface-2/3.
    Primitive brand → brands/<id>/tokens.css. Status TIDAK diturunkan dari brand.
    Gate kontras: test/contrast.test.ts (WCAG, per mode light/dark/hc).
    ===================================================================== */
@@ -20,9 +20,8 @@
   --muted-foreground: oklch(0.5 0.01 95);
   --border: oklch(0.915 0.005 95);
   --border-strong: oklch(0.84 0.007 95);
+  --border-input: oklch(0.62 0.01 95); /* batas kontrol ≥ 3:1 (WCAG 1.4.11) */
   --ring: var(--brand-500);
-  --elev-xs: 0 1px 2px oklch(0.2 0.01 95 / 0.05);
-  --elev-sheet: 0 1px 3px oklch(0.2 0.01 95 / 0.05), 0 0 0 1px oklch(0.2 0.01 95 / 0.03);
   --elev-popover: 0 8px 24px oklch(0.2 0.01 95 / 0.12), 0 2px 6px oklch(0.2 0.01 95 / 0.08);
   /* brand (semantik) */
   --primary: var(--brand-600);
@@ -52,6 +51,10 @@
     var(--font-jetbrains), ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   /* ukuran & density */
   --touch-min: 44px;
+  /* Tinggi kontrol: input dan tombol selalu sama, supaya satu baris form sejajar. */
+  --control-h: 40px;
+  --control-h-sm: 32px;
+  --control-icon: 36px;
   --hh-touch-min: 56px;
   --row-compact: 40px;
   --row-comfortable: 44px;
@@ -79,8 +82,7 @@
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23aeada6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --border: oklch(0.3 0.005 95);
   --border-strong: oklch(0.4 0.006 95);
-  --elev-xs: 0 1px 2px oklch(0 0 0 / 0.3);
-  --elev-sheet: 0 0 0 1px oklch(1 0 0 / 0.04);
+  --border-input: oklch(0.55 0.008 95);
   --elev-popover: 0 8px 24px oklch(0 0 0 / 0.45), 0 0 0 1px oklch(1 0 0 / 0.06);
   --ring: var(--brand-400);
   --primary: var(--brand-400);
@@ -104,6 +106,15 @@
   --status-neutral-border: oklch(0.42 0.01 262);
 }
 
+/* Layar sentuh (ponsel, tablet): semua kontrol naik ke target sentuh minimum. */
+@media (pointer: coarse) {
+  :root {
+    --control-h: var(--touch-min);
+    --control-h-sm: var(--touch-min);
+    --control-icon: var(--touch-min);
+  }
+}
+
 /* High-contrast handheld (≥ 7:1) */
 .hc {
   --background: oklch(1 0 0);
@@ -115,7 +126,7 @@
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23262626' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --border: oklch(0.2 0 0);
   --border-strong: oklch(0.12 0 0);
-  --elev-sheet: none;
+  --border-input: oklch(0.2 0 0);
   --ring: oklch(0.12 0 0);
   --primary: var(--brand-800);
   --primary-hover: var(--brand-900);
@@ -141,6 +152,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-border-input: var(--border-input);
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
@@ -166,10 +178,8 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --shadow-xs: var(--elev-xs);
-  --shadow-sheet: var(--elev-sheet);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 4px);
   --shadow-popover: var(--elev-popover);
   --text-hh-code: 1.75rem;
   --text-hh-qty: 2.5rem;
@@ -191,6 +201,10 @@
     font-family: var(--font-sans-stack);
     font-feature-settings: 'cv11', 'ss01';
     text-rendering: optimizeLegibility;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--primary);
   }
   h1,
   h2,

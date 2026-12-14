@@ -10,9 +10,10 @@ import {
   type ProductDto,
   type ProductImageType,
   type ProductListQuery,
+  type ProductLookupQuery,
 } from '@wms/contracts';
 import type { FileStorage, UnitOfWork } from '../ports';
-import { authorize } from './authorize';
+import { authorize, authorizeAnyView } from './authorize';
 
 const MENU = 'master_products';
 
@@ -50,6 +51,22 @@ export async function listProducts(uow: UnitOfWork, actor: string, q: ProductLis
   return uow.run(async (r) => {
     await authorize(r, actor, MENU, 'view');
     return r.products.list(q);
+  });
+}
+
+/**
+ * Lookup produk untuk baris dokumen: barcode atau Product ID yang PERSIS sama, atau null. Boleh untuk role
+ * operasional tanpa hak `master_products`; yang dikembalikan hanya identitas produk.
+ */
+export async function findProductOption(uow: UnitOfWork, actor: string, q: ProductLookupQuery) {
+  return uow.run(async (r) => {
+    await authorizeAnyView(r, actor, [
+      MENU,
+      'inbound_receipts',
+      'outbound_picking',
+      'internal_transfers',
+    ]);
+    return r.products.findOptionByCode(q.code);
   });
 }
 

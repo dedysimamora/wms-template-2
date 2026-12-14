@@ -54,3 +54,17 @@ export async function authorize(
     throw new DomainError('FORBIDDEN', undefined, `Tidak berhak ${action} pada ${menuCode}`);
   }
 }
+
+/**
+ * Guard untuk lookup lintas menu (opsi gudang, satuan, produk, bin): cukup hak LIHAT di salah satu menu yang
+ * memakainya. Hanya untuk data ringkas pengisi pilihan; daftar lengkap dan perubahan tetap memakai `authorize`.
+ */
+export async function authorizeAnyView(repos: Repos, userId: string, menuCodes: readonly string[]) {
+  const permissions = await permissionsOf(repos, userId);
+  if (!menuCodes.some((m) => can(permissions, m, 'view')))
+    throw new DomainError(
+      'FORBIDDEN',
+      undefined,
+      `Tidak berhak view pada ${menuCodes.join(' / ')}`,
+    );
+}

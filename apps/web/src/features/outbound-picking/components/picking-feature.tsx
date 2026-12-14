@@ -1,17 +1,29 @@
 'use client';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DeliveryDto } from '@wms/contracts';
-import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/blocks/confirm-dialog';
 import { DataTable } from '@/components/blocks/data-table';
-import { PageHeader } from '@/components/blocks/page-header';
+import { CodeText } from '@/components/blocks/page-header';
+import { Qty } from '@/components/blocks/qty';
 import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/input';
-import { fetchLocations } from '@/features/master-locations/services/locations';
-import { fetchProducts } from '@/features/master-products/services/products';
-import { fetchWarehouseOptions } from '@/features/master-sites/services/sites';
+import { AddLineForm } from '@/features/shared/add-line-form';
+import { BinSelect } from '@/features/shared/bin-select';
+import { OperationHeader } from '@/features/shared/operation-header';
+import { NextStep } from '@/features/shared/next-step';
+import {
+  DetailPanel,
+  DocumentAction,
+  DocumentStatus,
+  DocumentTitle,
+  DraftOnlyNote,
+  LineProduct,
+  LineRoute,
+} from '@/features/shared/operation-states';
+import { useClampPage } from '@/lib/paging';
+import { useUrlParam } from '@/lib/url-param';
 import { errorText } from '@/services/http';
 import {
   addDeliveryLineApi,
@@ -24,35 +36,43 @@ import {
   pickingKeys,
 } from '../services/picking';
 
-export function PickingFeature({ canCreate, canEdit }: { canCreate: boolean; canEdit: boolean }) {
+const PER_PAGE = 50;
+
+export function PickingFeature({
+  canCreate,
+  canEdit,
+  canDeliver,
+}: {
+  canCreate: boolean;
+  canEdit: boolean;
+  /** Boleh membuka menu langkah berikutnya. */
+  canDeliver: boolean;
+}) {
   const t = useTranslations();
+  const ask = useConfirm();
   const qc = useQueryClient();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [newWh, setNewWh] = useState('');
-  const [barcode, setBarcode] = useState('');
-  const [qty, setQty] = useState('1');
+  const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useUrlParam('doc');
+  const [status, setStatus] = useUrlParam('status');
+  const draftOnly = status === 'DRAFT'; // dibuka dari Beranda
   const [binByLine, setBinByLine] = useState<Record<string, string>>({});
 
-  const warehouses = useQuery({
-    queryKey: ['master-sites', 'warehouses'],
-    queryFn: fetchWarehouseOptions,
-  });
-
-  const bins = useQuery({
-    queryKey: ['master-locations', 'stock'],
-    queryFn: () => fetchLocations({ page: 1, per_page: 200, type: 'STOCK', is_usable: true }),
-  });
-
+  const query = { page, per_page: PER_PAGE, ...(draftOnly && { status: 'DRAFT' as const }) };
   const list = useQuery({
-    queryKey: pickingKeys.list({ page: 1, per_page: 50 }),
-    queryFn: () => fetchDeliveries({ page: 1, per_page: 50 }),
+    queryKey: pickingKeys.list(query),
+    queryFn: () => fetchDeliveries(query),
     placeholderData: keepPreviousData,
+    refetchOnMount: 'always', // status dokumen berubah dari halaman lain
   });
+
+  const total = list.data?.meta?.total;
+  useClampPage(page, setPage, PER_PAGE, total);
 
   const detail = useQuery({
     queryKey: selectedId ? pickingKeys.detail(selectedId) : ['noop'],
     queryFn: () => fetchDelivery(selectedId!),
     enabled: !!selectedId,
+    refetchOnMount: 'always',
   });
 
   const refresh = () => {
@@ -62,36 +82,19 @@ export function PickingFeature({ canCreate, canEdit }: { canCreate: boolean; can
   const fail = (e: unknown) => toast.error(errorText(t, e));
 
   const create = useMutation({
-    mutationFn: () => createDeliveryApi({ warehouse_id: newWh || warehouses.data?.[0]?.id || '' }),
+    mutationFn: (warehouse_id: string) => createDeliveryApi({ warehouse_id }),
     onSuccess: (r) => {
       toast.success(t('picking.created'));
       setSelectedId(r.id);
-      refresh();
-    },
-    onError: fail,
-  });
-
-  const addLine = useMutation({
-    mutationFn: async () => {
-      if (!selectedId) throw new Error('pilih delivery');
-      const hits = await fetchProducts({ q: barcode.trim(), page: 1, per_page: 5 });
-      const prod = hits.data?.find((p) => p.barcode === barcode.trim()) ?? hits.data?.[0];
-      if (!prod) throw new Error(t('picking.productNotFound'));
-      return addDeliveryLineApi(selectedId, {
-        product_id: prod.id,
-        qty: Number(qty),
-      });
-    },
-    onSuccess: () => {
-      toast.success(t('picking.lineAdded'));
-      setBarcode('');
+      setPage(1); // dokumen terbaru ada di halaman 1
       refresh();
     },
     onError: fail,
   });
 
   const removeLine = useMutation({
-    mutationFn: ({ lineId }: { lineId: string }) => deleteDeliveryLineApi(selectedId!, lineId),
+    mutationFn: ({ docId, lineId }: { docId: string; lineId: string }) =>
+      deleteDeliveryLineApi(docId, lineId),
     onSuccess: refresh,
     onError: fail,
   });
@@ -115,34 +118,37 @@ export function PickingFeature({ canCreate, canEdit }: { canCreate: boolean; can
     onError: fail,
   });
 
+  const removeLineAsked = async (doc: DeliveryDto, l: DeliveryDto['lines'][number]) => {
+    const ok = await ask({
+      title: t('ops.confirmDeleteLine', { name: l.product.name }),
+      description: t('ops.confirmDeleteLineDesc', { ref: doc.ref_no }),
+      confirmLabel: t('ops.deleteLine'),
+      cancelLabel: t('app.cancel'),
+      variant: 'destructive',
+    });
+    if (ok) removeLine.mutate({ docId: doc.id, lineId: l.id });
+  };
+
   const rows = list.data?.data ?? [];
-  const rec = detail.data;
-  const stockBins = bins.data?.data ?? [];
-  const allAllocated = !!rec && rec.lines.length > 0 && rec.lines.every((l) => l.from_location);
+  const allAllocated = (rec: DeliveryDto) =>
+    rec.lines.length > 0 && rec.lines.every((l) => l.from_location);
 
   return (
     <>
-      <PageHeader title={t('nav.outbound_picking')} description={t('picking.description')} />
-      {canCreate && (
-        <div className="mb-4 flex flex-wrap items-end gap-2">
-          <Select
-            className="w-56"
-            aria-label={t('picking.warehouse')}
-            value={newWh}
-            onChange={(e) => setNewWh(e.target.value)}
-          >
-            <option value="">{t('app.all')}</option>
-            {warehouses.data?.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.code} — {w.name}
-              </option>
-            ))}
-          </Select>
-          <Button type="button" onClick={() => create.mutate()} disabled={create.isPending}>
-            <Plus className="mr-1 size-4" />
-            {t('picking.new')}
-          </Button>
-        </div>
+      <OperationHeader
+        title={t('nav.outbound_picking')}
+        description={t('picking.description')}
+        newLabel={t('picking.new')}
+        canCreate={canCreate}
+        onCreate={create.mutateAsync}
+      />
+      {draftOnly && (
+        <DraftOnlyNote
+          onClear={() => {
+            setStatus(null);
+            setPage(1);
+          }}
+        />
       )}
       <div className="grid gap-6 lg:grid-cols-2">
         <DataTable<DeliveryDto>
@@ -152,15 +158,29 @@ export function PickingFeature({ canCreate, canEdit }: { canCreate: boolean; can
           fetching={list.isFetching}
           error={list.error}
           onRetry={() => list.refetch()}
-          emptyTitle={t('picking.empty')}
+          emptyTitle={t(draftOnly ? 'ops.emptyDraft' : 'picking.empty')}
           rowKey={(r) => r.id}
+          page={page}
+          perPage={PER_PAGE}
+          total={total}
+          onPage={setPage}
           columns={[
-            { key: 'ref_no', header: t('picking.refNo'), cell: (r) => r.ref_no },
-            { key: 'status', header: t('app.status'), cell: (r) => r.status },
+            {
+              key: 'ref_no',
+              header: t('picking.refNo'),
+              cell: (r) => <CodeText>{r.ref_no}</CodeText>,
+            },
+            {
+              key: 'status',
+              header: t('app.status'),
+              cell: (r) => <DocumentStatus status={r.status} />,
+            },
             {
               key: 'warehouse',
               header: t('picking.warehouse'),
-              cell: (r) => r.warehouse.code,
+              cell: (r) => <CodeText>{r.warehouse.code}</CodeText>,
+              // Di tabel sempit gudang dibaca di panel detail, supaya tombol Buka tetap terlihat.
+              className: 'hidden @md:table-cell',
             },
             {
               key: 'open',
@@ -178,28 +198,30 @@ export function PickingFeature({ canCreate, canEdit }: { canCreate: boolean; can
             },
           ]}
         />
-        <div className="rounded-lg border p-4">
-          {!rec ? (
-            <p className="text-muted-foreground text-sm">{t('picking.selectHint')}</p>
-          ) : (
+        <DetailPanel query={detail} selected={!!selectedId} hint={t('picking.selectHint')}>
+          {(rec) => (
             <>
-              <h2 className="font-semibold">
-                {rec.ref_no} · {rec.status}
-              </h2>
+              <DocumentTitle doc={rec} />
               <ul className="mt-3 space-y-3 text-sm">
                 {rec.lines.map((l) => (
                   <li key={l.id} className="space-y-2 border-b pb-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span>
-                        {l.product.code} — {l.qty} {l.uom.code}
-                        {l.from_location ? ` · ← ${l.from_location.code}` : ''}
-                      </span>
+                      <LineProduct product={l.product} hu={l.hu} />
+                      <div className="ml-auto text-right">
+                        <Qty value={l.qty} unit={l.uom.code} />
+                        {l.from_location && (
+                          <div>
+                            <LineRoute from={l.from_location} />
+                          </div>
+                        )}
+                      </div>
                       {canEdit && rec.status === 'DRAFT' && (
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => removeLine.mutate({ lineId: l.id })}
+                          disabled={removeLine.isPending}
+                          onClick={() => void removeLineAsked(rec, l)}
                         >
                           {t('app.delete')}
                         </Button>
@@ -207,24 +229,16 @@ export function PickingFeature({ canCreate, canEdit }: { canCreate: boolean; can
                     </div>
                     {canEdit && rec.status === 'DRAFT' && !l.from_location && (
                       <div className="flex flex-wrap items-end gap-2">
-                        <Select
-                          className="w-40"
-                          aria-label={t('picking.bin')}
+                        <BinSelect
+                          warehouseId={rec.warehouse.id}
+                          label={t('picking.bin')}
+                          placeholder={t('picking.chooseBin')}
                           value={binByLine[l.id] ?? ''}
-                          onChange={(e) => setBinByLine((s) => ({ ...s, [l.id]: e.target.value }))}
-                        >
-                          <option value="">{t('picking.chooseBin')}</option>
-                          {stockBins
-                            .filter((b) => b.warehouse?.id === rec.warehouse.id)
-                            .map((b) => (
-                              <option key={b.id} value={b.id}>
-                                {b.code}
-                              </option>
-                            ))}
-                        </Select>
+                          onChange={(id) => setBinByLine((s) => ({ ...s, [l.id]: id }))}
+                        />
                         <Button
                           type="button"
-                          size="sm"
+                          variant="secondary"
                           disabled={!binByLine[l.id] || allocate.isPending}
                           onClick={() =>
                             allocate.mutate({
@@ -241,42 +255,37 @@ export function PickingFeature({ canCreate, canEdit }: { canCreate: boolean; can
                 ))}
               </ul>
               {canEdit && rec.status === 'DRAFT' && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Input
-                    placeholder={t('picking.barcode')}
-                    className="max-w-[10rem]"
-                    value={barcode}
-                    onChange={(e) => setBarcode(e.target.value)}
+                <>
+                  <AddLineForm
+                    key={rec.id}
+                    onAdd={async (line) => {
+                      await addDeliveryLineApi(rec.id, line);
+                      refresh();
+                    }}
                   />
-                  <Input
-                    placeholder={t('picking.qty')}
-                    className="max-w-[5rem]"
-                    value={qty}
-                    onChange={(e) => setQty(e.target.value)}
-                  />
-                  <Button
-                    type="button"
-                    onClick={() => addLine.mutate()}
-                    disabled={addLine.isPending}
-                  >
-                    {t('picking.addLine')}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
+                  <DocumentAction
+                    label={t('picking.markReady')}
+                    blocked={
+                      rec.lines.length === 0
+                        ? t('ops.needLines')
+                        : !allAllocated(rec) && t('picking.needBins')
+                    }
+                    pending={ready.isPending}
                     onClick={() => ready.mutate()}
-                    disabled={ready.isPending || !allAllocated}
-                  >
-                    {t('picking.markReady')}
-                  </Button>
-                </div>
+                  />
+                </>
               )}
               {rec.status === 'READY' && (
-                <p className="text-muted-foreground mt-4 text-sm">{t('picking.goDeliveries')}</p>
+                <NextStep
+                  hint={t('picking.goDeliveries')}
+                  label={t('picking.openDeliveries')}
+                  href={`/outbound/deliveries?ref=${encodeURIComponent(rec.ref_no)}`}
+                  allowed={canDeliver}
+                />
               )}
             </>
           )}
-        </div>
+        </DetailPanel>
       </div>
     </>
   );
