@@ -52,6 +52,7 @@ describe('auth dengan seed nyata', () => {
       'admin_users',
       'master',
       'master_products',
+      'master_uom',
       'sample',
       'sample_items',
     ]);

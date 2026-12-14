@@ -15,6 +15,7 @@ import type { Repos } from '../ports';
  */
 const MENU_FLAGS: Record<string, string> = {
   sample_items: 'enable_sample_items',
+  master_sites: 'enable_multi_site',
 };
 
 export function isTrue(v: string | null | undefined) {

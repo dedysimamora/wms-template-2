@@ -22,20 +22,21 @@ describe('migrasi dari nol di PostgreSQL 14', () => {
     await runMigrations(pool);
     await runMigrations(pool);
     const v = await currentSchemaVersion(pool);
-    expect(v).toBe('0002');
-    expect(isSchemaInRange(v, '0001', '0002')).toBe(true);
+    expect(v).toBe('0003');
+    expect(isSchemaInRange(v, '0001', '0003')).toBe(true);
     expect(isSchemaInRange(v, '0001', '0001')).toBe(false); // app lama menolak schema lebih baru
-    expect(isSchemaInRange(v, '0003', '0005')).toBe(false);
+    expect(isSchemaInRange(v, '0004', '0005')).toBe(false);
   });
 
-  it('seed idempoten: 2 user, 6 role, 6 menu, 8 uom', async () => {
+  it('seed idempoten: 2 user, 6 role, 7 menu, 4 kategori, 8 uom', async () => {
     await runSeed(pool);
     await runSeed(pool);
     const n = async (t: string) =>
       (await pool.query<{ n: number }>(`SELECT count(*)::int n FROM ${t}`)).rows[0]!.n;
     expect(await n('app_user')).toBe(2);
     expect(await n('role')).toBe(6);
-    expect(await n('menu')).toBe(6);
+    expect(await n('menu')).toBe(7);
+    expect(await n('uom_category')).toBe(4);
     expect(await n('uom')).toBe(8);
   });
 

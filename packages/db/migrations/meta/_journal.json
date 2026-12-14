@@ -15,6 +15,34 @@
       "when": 1794787200000,
       "tag": "0002_products",
       "breakpoints": false
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1799366400000,
+      "tag": "0003_uom_categories",
+      "breakpoints": false
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1803945600000,
+      "tag": "0004_sites_warehouses",
+      "breakpoints": false
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1808524800000,
+      "tag": "0005_locations",
+      "breakpoints": false
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1813104000000,
+      "tag": "0006_inbound_ops",
+      "breakpoints": false
     }
   ]
 }

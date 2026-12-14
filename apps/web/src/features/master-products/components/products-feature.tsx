@@ -227,7 +227,7 @@ export function ProductsFeature({ canCreate }: { canCreate: boolean }) {
           {
             key: 'uom',
             header: t('products.uomShort'),
-            cell: (r) => <span title={r.uom.name}>{r.uom.code}</span>,
+            cell: (r) => <span title={r.uom.code}>{r.uom.name}</span>,
           },
           {
             key: 'trace',
