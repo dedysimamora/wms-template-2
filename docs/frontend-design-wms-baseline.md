@@ -1,5 +1,7 @@
 # Frontend Design — WMS Baseline
 
+> **SPESIFIKASI TARGET.** Tidak semuanya sudah ada di repo ini, dan sebagian sengaja menyimpang. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) · rencana: [`roadmap.md`](roadmap.md).
+
 **Desain frontend: theming & design system, menu (RBAC), auth guard, session · pelengkap ADR Tech Stack v1.0, auth-session v1.1, configuration**
 
 Versi: 1.2 · 17 Oktober 2026 · Pembaruan v1.2: **design system v0.2 "Calm workspace"** (§4.6: shell inset, kanvas netral hangat, Plus Jakarta Sans self-host, label sentence case, `Menu`/`Pager`, aksi baris di menu ⋯). Pembaruan v1.1: brand per klien di `brands/<id>` (tetap hardcoded, tanpa fork), **design system v0.1** (token status/tipografi/density/elevation/motion, tema high-contrast handheld, gate kontras CI, inventaris komponen), konvensi nama menu↔route↔folder, guard per-page (bukan layout), perbaikan middleware, refresh di middleware, cookie `user_session` tersegel, handheld di segmen `/hh`.

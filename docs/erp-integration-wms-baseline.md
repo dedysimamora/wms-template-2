@@ -1,5 +1,7 @@
 # ERP Integration — WMS Baseline
 
+> **SPESIFIKASI TARGET.** Tidak semuanya sudah ada di repo ini, dan sebagian sengaja menyimpang. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) · rencana: [`roadmap.md`](roadmap.md).
+
 **Kontrak integrasi ERP (PO/SO masuk, callback status keluar) · merealisasikan OQ-5**
 
 Versi: 1.2 · 13 Oktober 2026 · Pembaruan 1.2 (implementasi M5, `m5-integration-hardening-wms-baseline.md` D-39..D-41): kontrak kawat callback (§6.1: amplop, header, tanda tangan HMAC, 2xx saja, redirect tak diikuti), backoff & batas percobaan dirinci, ERP tak melayani menghentikan putaran, urutan per order memakai waktu tulis event, retry massal, rekonsiliasi lima jenis. Sebelumnya 1.1 · 24 September 2026: PATCH/cancel order, `line_no`, qty asli ERP vs base, outbox multi-worker (`SKIP LOCKED`) + `X-Event-Id` + urutan per order, role ERP dibatasi ke PO/SO.

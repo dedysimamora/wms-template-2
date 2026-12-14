@@ -1,3 +1,5 @@
+-- SPESIFIKASI TARGET, bukan keadaan repo ini. Yang berlaku: packages/db/migrations & packages/db/seed/seed.sql
+-- (lihat docs/status-implementasi.md §5). Jangan dijalankan ke database repo ini.
 -- =============================================================
 -- WMS BASELINE — VALIDASI DDL (regresi skema + invarian perilaku)
 -- Jalankan di DB kosong SETELAH schema-wms-baseline.sql + seed-wms-baseline.sql:

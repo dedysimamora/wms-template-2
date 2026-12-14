@@ -1,5 +1,7 @@
 # Handheld PWA Design — WMS Baseline
 
+> **SPESIFIKASI TARGET.** Tidak semuanya sudah ada di repo ini, dan sebagian sengaja menyimpang. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) · rencana: [`roadmap.md`](roadmap.md).
+
 **Desain aplikasi handheld (PWA scan-guided) · pelengkap ADR-004, Frontend Design v1.1, Behavioral Spec v1.1**
 
 Versi: 1.3 · 13 Oktober 2026 (M4: adjustment `/hh/adjustment` — hitungan fisik + pratinjau selisih) · sebelumnya 1.2 · 12 Oktober 2026 (M3: picking/delivery/scrap, ack FEFO, rute `/hh/delivery`) · sebelumnya 1.1 · 24 September 2026 · Pembaruan: segmen `/hh`, klaim tugas & pilih gudang, antrean scan serial + `Idempotency-Key`, wedge berbasis prefix/suffix, enum `next_expected` lengkap, alur per direction diselaraskan (submit INCOMING, satu confirm OUTGOING, QA/carton break/adjustment sebagai operasi instan), FEFO ack, error berbasis `reason`, token handheld (56px, tema `hc`), cetak via print service.

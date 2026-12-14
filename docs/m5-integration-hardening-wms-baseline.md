@@ -1,5 +1,7 @@
 # M5 Integrasi & Hardening — Desain Implementasi · WMS Baseline
 
+> **ARSIP — repo lama `wms-template`.** Status "selesai", perintah, skrip, dan path di dokumen ini umumnya tidak berlaku di repo ini. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md).
+
 **Bagaimana milestone M5 (gateway callback ERP, rekonsiliasi, cek integritas, uji beban, e2e browser, artefak rilis, backup/restore, profil industri, UAT & onboarding) direalisasikan · pelengkap test-delivery §12**
 
 Versi: 1.0 · 13 Oktober 2026

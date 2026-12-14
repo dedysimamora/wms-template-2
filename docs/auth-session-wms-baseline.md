@@ -1,5 +1,7 @@
 # Auth & Session — WMS Baseline
 
+> **SPESIFIKASI TARGET.** Tidak semuanya sudah ada di repo ini, dan sebagian sengaja menyimpang. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) · rencana: [`roadmap.md`](roadmap.md).
+
 **Kontrak autentikasi, token, sesi, password & lockout**
 
 Versi: 1.2 · 13 Oktober 2026 · Pembaruan 1.2 (M4, behavioral D-35): guard status tanpa cache, `LAST_ADMIN`/`SELF_ACTION`, reset password oleh admin, penerbitan API key lewat UI. Sebelumnya 1.1 · 24 September 2026: grace window rotasi refresh + single-flight, refresh di middleware (bukan Server Component), cookie `user_session` tersegel ber-TTL pendek, soft-delete user, mode cookie vs API key.

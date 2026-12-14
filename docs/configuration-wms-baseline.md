@@ -1,5 +1,7 @@
 # Configuration & Industry Profiles — WMS Baseline
 
+> **SPESIFIKASI TARGET.** Tidak semuanya sudah ada di repo ini, dan sebagian sengaja menyimpang. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) · rencana: [`roadmap.md`](roadmap.md).
+
 **Katalog `app_setting` lengkap + playbook konfigurasi per industri**
 
 Versi: 1.3 · 13 Oktober 2026 · Pembaruan 1.3 (M5): env callback ERP (`ERP_CALLBACK_*`, `OUTBOX_MAX_ATTEMPTS`), profil dipasang lewat `scripts/apply-profile.sh`. Pembaruan 1.2 (M4, behavioral D-36): validasi `PATCH /config/settings/{key}` lewat katalog bertipe, aturan data & dependensi per flag, env export laporan. Sebelumnya 1.1 · 24 September 2026: `scrap_require_approval` dihapus (approval per operation type), aturan prioritas flag, setting baru (print service, TTL klaim), zona waktu per warehouse.

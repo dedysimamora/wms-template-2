@@ -1,5 +1,7 @@
 # Flow Steps (`next_expected`) — WMS Baseline
 
+> **SPESIFIKASI TARGET.** Tidak semuanya sudah ada di repo ini, dan sebagian sengaja menyimpang. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) · rencana: [`roadmap.md`](roadmap.md).
+
 **Tabel keputusan langkah handheld per operation type · pelengkap Behavioral v1.1.1, API v1.2, Handheld v1.1**
 
 Versi: 1.3 · 12 Oktober 2026 · Pembaruan 1.3 (implementasi M3, `m3-outbound-wms-baseline.md`): F-OUT memakai **bin aktif dari reservasi** (behavioral D-23), semua scan unit + `SCAN_BIN` diterima sebagai alternatif (swap, D-25), O6/O7 hanya bila ada qty terpick, G-4 dikecualikan di tahap delivery (D-29), hint `qty_at_bin`, respons scan membawa `warnings`. Pembaruan 1.2 (implementasi M2): T3/H3 = semua line ber-`qty_done` tanpa tujuan (bulk DEST), F-ISR ditulis ulang (R0 `ENTER_QTY`, R1 stateless per unit, R2 sesuai komposisi reservasi), B3 memakai HU induk (LPN di atas karton, behavioral D-17), komposisi unit reservasi = HU direservasi utuh. Pembaruan 1.1 (implementasi M1): B2 dievaluasi sebelum B1, resolusi kode memuat HU/serial VOID (ditolak per langkah), `remaining_units` = HU distinct, penempatan barang lepas per produk, celah #9–#10.

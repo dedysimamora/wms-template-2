@@ -1,5 +1,7 @@
 # Labeling & Barcode — WMS Baseline
 
+> **SPESIFIKASI TARGET.** Tidak semuanya sudah ada di repo ini, dan sebagian sengaja menyimpang. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) · rencana: [`roadmap.md`](roadmap.md).
+
 **Spesifikasi label & barcode (LPN, carton, serial, bin) + alur cetak ZPL**
 
 Versi: 1.1 · 24 September 2026 · Pembaruan: escape field ZPL (`^FH`) + UTF-8 (`^CI28`), template pallet campuran, cetak lewat print service (bukan langsung dari browser), audit cetak ulang, label berstatus PENDING.

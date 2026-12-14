@@ -1,5 +1,7 @@
 # Runbook Operasi — WMS Baseline
 
+> **ARSIP — repo lama `wms-template`.** Status "selesai", perintah, skrip, dan path di dokumen ini umumnya tidak berlaku di repo ini. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md).
+
 **Deploy, backup & restore, pemantauan, penanganan gangguan, dan onboarding klien · merealisasikan test-delivery §17–§20, migration §3, NFR-BKP, NFR-MNT-4**
 
 Versi: 1.0 · 13 Oktober 2026

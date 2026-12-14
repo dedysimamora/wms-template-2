@@ -1,5 +1,7 @@
 # ADR — Tech Stack WMS Baseline
 
+> **SPESIFIKASI TARGET.** Tidak semuanya sudah ada di repo ini, dan sebagian sengaja menyimpang. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) · rencana: [`roadmap.md`](roadmap.md).
+
 **Kumpulan Architecture Decision Record · pelengkap Spesifikasi v1.3, Requirements v1.1, Behavioral Spec v1.1**
 
 > Revisi 24-09-2026 (tanpa mengubah keputusan): konvensi migrasi drizzle + custom migration (ADR-003), CC-1..CC-11, handheld di segmen `/hh`, guard per page (ADR-001).

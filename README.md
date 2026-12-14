@@ -1,22 +1,39 @@
-# Levytech WMS — Boilerplate
+# Levytech WMS (v2)
 
-Kerangka dasar untuk menulis ulang WMS **halaman demi halaman**. Isinya hanya fondasi:
-konfigurasi monorepo, backend berlapis (Clean/Hexagonal), database + migrasi, **auth (login, sesi,
-refresh token, ganti password, lockout)**, **RBAC per menu & per aksi**, design system, dan deploy
-Docker. Fitur WMS (inbound, stok, picking, dst.) **belum ada** — ditulis ulang di atas pola ini.
+Warehouse Management System single-tenant yang ditulis ulang **halaman demi halaman** di atas fondasi berlapis
+(Clean/Hexagonal): auth & sesi, RBAC per menu dan per aksi, audit log, design system, dan deploy Docker.
 
-Halaman acuan saat menulis halaman baru:
+**Yang sudah ada:** master data (produk, satuan, site & gudang, lokasi), penerimaan barang + putaway, picking +
+pengiriman, transfer antar bin, dan stock on hand, untuk produk tanpa batch/serial. **Belum ada:** PO/SO, reservasi,
+FEFO, batch/serial, adjustment, laporan, handheld, dan integrasi ERP.
 
-| Halaman             | Menu (`menu.code`) | ADMIN                   | STAFF                                  | Fungsinya sebagai acuan                                    |
-| ------------------- | ------------------ | ----------------------- | -------------------------------------- | ---------------------------------------------------------- |
-| `/master/locations` | `master_locations` | lihat/tambah/ubah/hapus | **tidak bisa** (→ /forbidden, API 403) | **Pola CRUD lengkap** — salin ini untuk halaman baru       |
-| `/admin/users`      | `admin_users`      | penuh                   | **tidak bisa** (→ /forbidden, API 403) | Kelola user, role, reset password, nonaktifkan, cabut sesi |
+| Ingin tahu…                                               | Baca                                                         |
+| --------------------------------------------------------- | ------------------------------------------------------------ |
+| Aturan kerja, invarian, jebakan (**wajib untuk agen AI**) | [`AGENTS.md`](AGENTS.md)                                     |
+| Fitur, API, schema yang benar-benar ada, dan celahnya     | [`docs/status-implementasi.md`](docs/status-implementasi.md) |
+| Rencana berikutnya & keputusan terbuka                    | [`docs/roadmap.md`](docs/roadmap.md)                         |
+| Spesifikasi target & arsip                                | [`docs/README.md`](docs/README.md)                           |
 
-Hak STAFF = OPERATOR: Inbound, Outbound, dan Internal tanpa hapus, Inventory lihat saja. Matriks lengkap
-ada di `packages/db/seed/seed.sql` §4.
+`CLAUDE.md` mengimpor `AGENTS.md`, jadi semua agen membaca aturan yang sama.
+
+## Halaman & hak akses
+
+| Modul     | Halaman                                                                 | ADMIN | STAFF             |
+| --------- | ----------------------------------------------------------------------- | ----- | ----------------- |
+| Inbound   | `/inbound/receipts`, `/inbound/putaway`                                 | penuh | lihat/tambah/ubah |
+| Outbound  | `/outbound/picking`, `/outbound/deliveries`                             | penuh | lihat/tambah/ubah |
+| Internal  | `/internal/transfers`                                                   | penuh | lihat/tambah/ubah |
+| Inventory | `/inventory/stock`                                                      | penuh | lihat             |
+| Master    | `/master/products`, `/master/uom`, `/master/sites`, `/master/locations` | penuh | tidak bisa (403)  |
+| Admin     | `/admin/users`                                                          | penuh | tidak bisa (403)  |
+
+`/master/locations` adalah **pola CRUD acuan** untuk halaman baru. STAFF sama haknya dengan OPERATOR; matriks enam role
+ada di `packages/db/seed/seed.sql` §4. Catatan: STAFF belum bisa menyelesaikan alur operasi karena lookup produk & bin
+masih butuh akses Master (celah G-1 di status implementasi). Untuk mencoba alur lengkap, pakai `admin`.
 
 User awal (seed): `admin` dan `staff`, password awal keduanya **`ChangeMe123!`** — wajib diganti
-saat login pertama.
+saat login pertama. Seed juga mengisi produk uji `TEST-*` dan transaksi contoh `MOCK-*`, jadi ketiga alur stok bisa
+langsung dicoba setelah `pnpm db:reset`.
 
 ## Stack
 
@@ -35,6 +52,9 @@ pnpm db:up                    # Postgres dev di localhost:5433
 pnpm db:reset                 # migrate + seed (DB dev dihapus & dibuat ulang)
 pnpm dev                      # http://localhost:3000
 ```
+
+Setelah `git pull` yang membawa migrasi baru: jalankan `pnpm db:migrate`, lalu samakan `SCHEMA_MAX_VERSION` di `.env`
+dengan `.env.example` (bila tertinggal, `/api/ready` gagal).
 
 | Perintah                                             | Fungsi                                                                  |
 | ---------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -59,14 +79,14 @@ apps/web                      Next.js = adapter (UI + HTTP). Tidak berisi aturan
   src/server                  guard halaman, sesi (cookie), wrapper `authed()`, CSRF
   src/proxy.ts                cek token ringan + auto-refresh + paksa ganti password
   brands/<id>                 logo & warna per klien (BRAND_ID saat build); `default` = Levytech WMS (teal)
-packages/domain               aturan murni tanpa dependensi (RBAC bitmask, DomainError)
+packages/domain               aturan murni tanpa dependensi (RBAC bitmask, DomainError, konversi UOM)
 packages/contracts            schema zod + DTO (dipakai server & form FE)
 packages/application          PORT (interface repo) + USE-CASE (authorize → aturan → tulis → audit)
 packages/infrastructure       adapter Drizzle (repos/), UnitOfWork (transaksi), argon2/jose, container
 packages/db                   migrations/*.sql (sumber kebenaran), seed/seed.sql, schema.ts (hasil introspeksi)
 packages/config               validasi environment (zod)
 deploy/                       docker-compose produksi satu server + contoh env
-docs/                         SPESIFIKASI TARGET WMS lengkap (desain dari versi sebelumnya) — acuan menulis ulang
+docs/                         status & roadmap (hidup) + spesifikasi target + arsip — peta: docs/README.md
 ```
 
 Aturan dependensi (ditegakkan ESLint): `domain` ← `contracts` ← `application` ← `infrastructure` ← `apps/web`.
@@ -102,7 +122,7 @@ Detail desain: `docs/auth-session-wms-baseline.md`, `docs/frontend-design-wms-ba
 
 ## Cara menambah halaman baru (checklist)
 
-Contoh: halaman **Master UOM** di `/master/uom` → `menu.code` = `master_uom`
+Contoh: halaman **Reason Codes** di `/master/reason-codes` → `menu.code` = `master_reason_codes`
 (konvensi: route tanpa `/` awal, `/` dan `-` → `_`). Salin dari file acuan `locations`
 (fitur FE: `master-locations`) di tiap langkah.
 
@@ -110,8 +130,10 @@ Contoh: halaman **Master UOM** di `/master/uom` → `menu.code` = `master_uom`
 
 1. Buat migrasi BARU `packages/db/migrations/000N_<nama>.sql` + entri di `meta/_journal.json`
    (`when` lebih besar dari entri sebelumnya) dan naikkan `SCHEMA_MAX_VERSION` (config, compose,
-   `.env.example`). Project sudah dirilis → migrasi lama beku; contoh: `0002_products.sql`.
-2. `packages/db/seed/seed.sql` — tambah menu (`master` induk + `master_uom`) dan hak di matriks RBAC.
+   `.env.example`, `.env` lokal). Migrasi lama beku; contoh: `0005_locations.sql`. Baris penutup
+   `INSERT INTO schema_migration(...) VALUES (...);` harus **satu baris**.
+2. `packages/db/seed/seed.sql` — tambah menu `master_reason_codes` (induk `master` sudah ada). Haknya ikut
+   matriks modul; modul baru perlu baris sendiri di matriks RBAC.
 3. `pnpm db:reset`, lalu regenerasi `schema.ts`: `pnpm --filter @wms/db introspect` → salin
    `packages/db/.introspect/schema.ts` ke `packages/db/src/schema.ts` (pertahankan 2 baris komentar
    di atas), hapus folder `.introspect`. Catatan: default kolom berupa fungsi DB (mis.
@@ -131,11 +153,18 @@ Contoh: halaman **Master UOM** di `/master/uom` → `menu.code` = `master_uom`
 **Frontend**
 
 9. `apps/web/src/app/api/v1/<route>/route.ts` — `authed()` + `parseQuery/parseBody` + use-case.
-10. `apps/web/src/config/app.config.ts` — tambah `leaf('/master/uom')` (dan grup induk + ikon bila baru).
-11. `apps/web/src/messages/{id,en}.json` — `nav.master`, `nav.master_uom`, teks fitur, `errors.<REASON>` baru.
+10. `apps/web/src/config/app.config.ts` — tambah `leaf('/master/reason-codes')` (dan grup induk + ikon bila baru).
+11. `apps/web/src/messages/{id,en}.json` — `nav.master_reason_codes`, teks fitur, `errors.<REASON>` baru.
 12. `apps/web/src/features/<fitur>/` — `services/` (API + query keys) + `components/` (list/form).
-13. `apps/web/src/app/(protected)/master/uom/page.tsx` — `requirePageAccess('master_uom')` + hak per aksi.
-14. `pnpm quality` (tes `menu-sync` gagal bila katalog FE ≠ seed atau page lupa memanggil guard).
+13. `apps/web/src/app/(protected)/master/reason-codes/page.tsx` — `requirePageAccess('master_reason_codes')`
+    - hak per aksi.
+14. Sesuaikan angka di tes: jumlah menu di `apps/web/test/menu-sync.test.ts`; versi schema & jumlah menu di
+    `packages/db/test/migrate.int.test.ts`.
+15. `pnpm quality` (tes `menu-sync` gagal bila katalog FE ≠ seed atau page lupa memanggil guard).
+
+**Dokumen**
+
+16. Perbarui `docs/status-implementasi.md` (menu, API, migrasi) dan centang `docs/roadmap.md`.
 
 Tips: menu yang sudah terdaftar di katalog tapi page-nya belum dibuat otomatis menampilkan
 "Belum tersedia" (tetap dijaga RBAC) — jadi Anda bisa menambah menu dulu, halaman menyusul.
@@ -154,7 +183,10 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/wms.env up -d --bu
   Uji cepat di LAN tanpa HTTPS: set `WMS_BIND=0.0.0.0` dan `COOKIE_SECURE=false` (jangan di produksi).
 - Cek: `curl localhost:3000/api/health` dan `/api/ready` (DB + versi schema).
 - **Segera login sebagai `admin` & `staff` dan ganti password**; nonaktifkan `staff` bila tak dipakai.
-- Upgrade: `git pull` lalu ulangi perintah `up -d --build` (migrasi jalan otomatis).
+- Upgrade: backup dulu, `git pull`, lalu ulangi perintah `up -d --build` (migrasi jalan otomatis).
+- Data ada di dua volume yang harus di-backup bersama: `pgdata` (database) dan `uploads` (gambar produk).
+- **Belum untuk data asli:** seed masih memasang stok & transaksi contoh `MOCK-*` di setiap deploy. Syarat sebelum
+  dipakai sungguhan ada di `docs/roadmap.md` Tahap 0.
 - Image siap-registry dibangun CI saat tag `v*` (`.github/workflows/release.yml`): target `web` & `migrate`.
 
 ## Database & migrasi
@@ -162,9 +194,11 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/wms.env up -d --bu
 - `migrations/*.sql` = sumber kebenaran (forward-only). Setiap file diakhiri
   `INSERT INTO schema_migration(...)`; `/api/ready` memeriksa versi ada di rentang
   `SCHEMA_MIN_VERSION..SCHEMA_MAX_VERSION`.
-- **Status: sudah dirilis** — `0001` beku (checksum tercatat). Dulu, saat pra-rilis, cukup mengubah
-  `0001_baseline.sql` lalu `pnpm db:reset`; sekarang setiap perubahan = migrasi baru.
+- **Semua migrasi yang ada beku**: drizzle melewati perubahan pada migrasi yang sudah terpasang tanpa peringatan.
+  Setiap perubahan schema = migrasi baru.
+- Saat rilis ke server, catat checksum migrasi yang dirilis di `meta/checksums.json` (`parity.test.ts` memastikan tak
+  berubah). Saat ini baru `0001` yang tercatat.
 - `upgrade.int.test.ts` menguji DB versi lama → terbaru (meniru container `migrate` saat deploy ulang).
-- **Sejak rilis pertama**: catat checksum `0001` di `meta/checksums.json` (tes memastikan tak berubah)
-  dan semua perubahan berikutnya = migrasi baru. Detail: `docs/migration-wms-baseline.md`.
+- `seed.sql` hanya menambah baris. Mengubah atau menghapus data yang sudah terpasang = migrasi (contoh: `0007`).
+- Detail: `docs/migration-wms-baseline.md`.
 - `audit_log` append-only (trigger menolak UPDATE/DELETE). User tidak pernah di-DELETE — nonaktifkan.

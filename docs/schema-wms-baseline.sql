@@ -1,3 +1,5 @@
+-- SPESIFIKASI TARGET, bukan keadaan repo ini. Yang berlaku: packages/db/migrations & packages/db/seed/seed.sql
+-- (lihat docs/status-implementasi.md §5). Jangan dijalankan ke database repo ini.
 -- =============================================================
 -- WMS BASELINE — SKEMA DATABASE (DDL)
 -- Target: PostgreSQL 14+

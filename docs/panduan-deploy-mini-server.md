@@ -1,5 +1,7 @@
 # Panduan Deploy — Mini Server (Docker) + Cloudflare Tunnel
 
+> **ARSIP — repo lama `wms-template`.** Status "selesai", perintah, skrip, dan path di dokumen ini umumnya tidak berlaku di repo ini. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md).
+
 **Memasang WMS Baseline untuk uji coba di satu mini server yang sudah menjalankan Docker dan `cloudflared`, lalu membukanya ke internet lewat Cloudflare Tunnel.**
 
 Versi: 1.0 · 16 Oktober 2026

@@ -1,5 +1,7 @@
 # Test & Delivery Plan — WMS Baseline
 
+> **SPESIFIKASI TARGET.** Tidak semuanya sudah ada di repo ini, dan sebagian sengaja menyimpang. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) · rencana: [`roadmap.md`](roadmap.md).
+
 **Strategi pengujian & rencana pengiriman · pelengkap seluruh dokumen desain (lihat CLAUDE.md untuk peta topik)**
 
 Versi: 1.2 · 13 Oktober 2026 · Pembaruan 1.2 (M5, `m5-integration-hardening-wms-baseline.md`): gateway ERP & rekonsiliasi teruji, uji beban terukur (§8), e2e Playwright (`apps/e2e`), smoke M5, `db:integrity`, backup/restore drill, artefak Docker, CI penuh. Sebelumnya 1.1 · 24 September 2026: CC-7..CC-11, matriks RBAC per operation type, uji idempotensi/ledger status, gate kontras & sinkron menu, penamaan migrasi drizzle.

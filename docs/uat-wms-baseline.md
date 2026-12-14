@@ -1,5 +1,7 @@
 # UAT — WMS Baseline
 
+> **ARSIP — repo lama `wms-template`.** Status "selesai", perintah, skrip, dan path di dokumen ini umumnya tidak berlaku di repo ini. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md).
+
 **Skrip User Acceptance Test · diturunkan dari acceptance criteria (requirements §6), alur handheld (handheld §7), dan metrik sukses MS-1..MS-4 · merealisasikan test-delivery §11**
 
 Versi: 1.0 · 13 Oktober 2026
