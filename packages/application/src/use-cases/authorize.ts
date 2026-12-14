@@ -11,10 +11,9 @@ import type { Repos } from '../ports';
 
 /**
  * Menu yang disembunyikan bila feature flag-nya mati (app_setting). Contoh: matikan
- * `enable_sample_items` → menu Sample Items hilang dari sidebar DAN API-nya 403.
+ * `enable_multi_site` → menu Sites & Warehouses hilang dari sidebar DAN API-nya 403.
  */
 const MENU_FLAGS: Record<string, string> = {
-  sample_items: 'enable_sample_items',
   master_sites: 'enable_multi_site',
 };
 

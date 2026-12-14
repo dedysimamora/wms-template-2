@@ -43,8 +43,9 @@ describe('stock on hand', () => {
     expect(rows[0]!.hu?.code).toBe('LPN-2026-000001');
   });
 
-  it('staff tanpa hak → FORBIDDEN', async () => {
+  it('user tanpa hak → FORBIDDEN', async () => {
     const w = world();
+    w.access.u2 = [];
     try {
       await listStock(uow(w), 'u2', { page: 1, per_page: 50 });
       expect.fail('harusnya forbidden');

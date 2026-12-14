@@ -1,6 +1,6 @@
 /**
  * Use-case menu `master_products` (Master Data → Products).
- * Pola sama dengan sample-items: uow.run → authorize → aturan bisnis → tulis → audit,
+ * Pola: uow.run → authorize → aturan bisnis → tulis → audit,
  * ditambah penyimpanan gambar (FileStorage) yang BUKAN bagian transaksi DB.
  */
 import { DomainError } from '@wms/domain';

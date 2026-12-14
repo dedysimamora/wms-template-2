@@ -22,12 +22,6 @@ const leaf = (route: string): NavItem => {
 
 export const NAV: NavItem[] = [
   {
-    key: 'sample',
-    icon: 'box',
-    titleKey: 'nav.sample',
-    children: [leaf('/sample/items')],
-  },
-  {
     key: 'inbound',
     icon: 'box',
     titleKey: 'nav.inbound',

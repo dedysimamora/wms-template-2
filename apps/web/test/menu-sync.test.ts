@@ -16,7 +16,7 @@ const navCodes = new Set(flatten(NAV).map((i) => i.key));
 
 describe('sinkron katalog menu FE ↔ seed (frontend §2.1, test-delivery §7)', () => {
   it('kunci NAV == menu.code seed', () => {
-    expect(seedCodes.size).toBe(19);
+    expect(seedCodes.size).toBe(17);
     expect([...navCodes].sort()).toEqual([...seedCodes].sort());
   });
   it('konvensi: key = route dengan /,- → _ (tanpa singkatan)', () => {
@@ -24,9 +24,8 @@ describe('sinkron katalog menu FE ↔ seed (frontend §2.1, test-delivery §7)',
       expect(menuCodeFromRoute(i.href!), i.href).toBe(i.key);
   });
   it('route → menu (longest-prefix); rute asing = undefined (deny)', () => {
-    expect(menuForPath('/sample/items')).toBe('sample_items');
-    expect(menuForPath('/sample/items/123')).toBe('sample_items');
     expect(menuForPath('/admin/users')).toBe('admin_users');
+    expect(menuForPath('/admin/users/123')).toBe('admin_users');
     expect(menuForPath('/master/products')).toBe('master_products');
     expect(menuForPath('/master/uom')).toBe('master_uom');
     expect(menuForPath('/master/sites')).toBe('master_sites');
@@ -44,11 +43,11 @@ describe('sinkron katalog menu FE ↔ seed (frontend §2.1, test-delivery §7)',
 
 describe('navigasi = katalog ∩ akses', () => {
   it('deny-by-default & grup kosong disembunyikan', () => {
-    const nav = buildAuthorizedNavigation({ sample_items: 1 }); // STAFF: tanpa admin_users
-    expect(nav.map((n) => n.key)).toEqual(['sample']);
-    expect(nav[0]!.children!.map((c) => c.key)).toEqual(['sample_items']);
+    const nav = buildAuthorizedNavigation({ inventory_stock: 1 });
+    expect(nav.map((n) => n.key)).toEqual(['inventory']);
+    expect(nav[0]!.children!.map((c) => c.key)).toEqual(['inventory_stock']);
     expect(buildAuthorizedNavigation({})).toEqual([]);
-    expect(can({ sample_items: 2 }, 'sample_items', 'view')).toBe(false); // create tanpa view ≠ tampil
+    expect(can({ inventory_stock: 2 }, 'inventory_stock', 'view')).toBe(false); // create tanpa view ≠ tampil
   });
 });
 

@@ -43,8 +43,6 @@
     "changed": "Password changed. Please sign in again."
   },
   "nav": {
-    "sample": "Sample",
-    "sample_items": "Sample Items",
     "inbound": "Inbound",
     "inbound_receipts": "Receipts",
     "inbound_putaway": "Putaway",
@@ -140,24 +138,6 @@
       "reset-password": "Password reset.",
       "revoke-sessions": "All sessions revoked."
     }
-  },
-  "sampleItems": {
-    "description": "Neutral CRUD sample — reference page pattern. Staff can add & edit, only Admin can delete.",
-    "new": "New item",
-    "code": "Code",
-    "name": "Name",
-    "descriptionLabel": "Description",
-    "createdBy": "Created by",
-    "updatedAt": "Updated",
-    "empty": "No items yet.",
-    "created": "Item created.",
-    "updated": "Item updated.",
-    "activated": "Item activated.",
-    "deactivated": "Item deactivated.",
-    "deleted": "Item {code} deleted.",
-    "editTitle": "Edit {code}",
-    "confirmDelete": "Delete {code}?",
-    "confirmDeleteDesc": "The item is permanently deleted and cannot be restored."
   },
   "products": {
     "description": "Warehouse product catalog. The Product ID is generated automatically on save.",

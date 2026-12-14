@@ -11,10 +11,6 @@ import type {
   ProductDto,
   ProductListQuery,
   RoleDto,
-  SampleItemCreate,
-  SampleItemDto,
-  SampleItemListQuery,
-  SampleItemUpdate,
   LocationCreate,
   LocationDto,
   LocationListQuery,
@@ -153,18 +149,6 @@ export interface UserAdminRepository {
   adminCount(): Promise<number>;
   listRoles(): Promise<RoleDto[]>;
   rolesExist(ids: string[]): Promise<boolean>;
-}
-
-// ── CONTOH CRUD NETRAL ───────────────────────────────────────────────────────
-export interface SampleItemRepository {
-  list(q: SampleItemListQuery): Promise<{ rows: SampleItemDto[]; total: number }>;
-  findById(id: string): Promise<SampleItemDto | null>;
-  codeExists(code: string): Promise<boolean>;
-  insert(p: SampleItemCreate, createdBy: string): Promise<string>;
-  update(id: string, p: SampleItemUpdate): Promise<void>;
-  /** Kunci baris (FOR UPDATE) sebelum ubah/hapus agar aksi paralel terserialisasi. */
-  lock(id: string): Promise<boolean>;
-  delete(id: string): Promise<void>;
 }
 
 // ── Master Data: Products ────────────────────────────────────────────────────
@@ -445,7 +429,6 @@ export type Repos = {
   refreshTokens: RefreshTokenRepository;
   audit: AuditRepository;
   userAdmin: UserAdminRepository;
-  sampleItems: SampleItemRepository;
   products: ProductRepository;
   uom: UomRepository;
   sites: SiteRepository;

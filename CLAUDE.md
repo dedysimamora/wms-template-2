@@ -2,10 +2,11 @@
 
 > **Untuk AI/agen:** repo ini adalah **boilerplate** untuk menulis ulang WMS secara bertahap, halaman demi
 > halaman, oleh pemilik proyek yang ingin memahami seluruh kode. Saat ini isinya HANYA fondasi:
-> config monorepo, auth + sesi, RBAC, design system, deploy, dan dua halaman contoh (`/sample/items`,
-> `/admin/users`). **Fitur WMS belum ada** — jangan menambahkannya kecuali diminta, dan saat diminta,
+> config monorepo, auth + sesi, RBAC, design system, deploy, dan halaman `/admin/users`.
+> **Fitur WMS belum ada** — jangan menambahkannya kecuali diminta, dan saat diminta,
 > kerjakan satu halaman/fitur per langkah mengikuti checklist "Cara menambah halaman baru" di `README.md`.
-> Utamakan kode yang mudah dibaca & dijelaskan; ikuti pola file contoh `sample-items` di tiap lapisan.
+> Utamakan kode yang mudah dibaca & dijelaskan; ikuti pola file acuan `locations` (FE: `master-locations`)
+> di tiap lapisan.
 
 ## Sumber acuan
 

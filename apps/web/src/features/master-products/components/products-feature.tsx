@@ -63,7 +63,7 @@ function Thumb({ p }: { p: ProductDto }) {
 
 /**
  * Halaman Master Data → Products: daftar produk (filter + paging) + tombol "Tambah produk".
- * Pola = sample-items: state filter lokal → query key → useQuery; form dibuka di atas tabel.
+ * Pola: state filter lokal → query key → useQuery; form dibuka di atas tabel.
  * `canCreate` dari page.tsx (RBAC) hanya menyembunyikan tombol; penegakan tetap di server.
  */
 export function ProductsFeature({ canCreate }: { canCreate: boolean }) {

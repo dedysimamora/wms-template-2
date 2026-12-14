@@ -6,7 +6,7 @@ import type { Tx } from './tx';
 
 /**
  * Repository halaman Users. Memakai SQL mentah (drizzle `sql`) karena butuh agregat
- * (json_agg role, hitung sesi aktif) — bandingkan dengan sample-items.ts yang memakai query builder.
+ * (json_agg role, hitung sesi aktif) — bandingkan dengan locations.ts yang memakai query builder.
  */
 type UserRow = {
   id: string;

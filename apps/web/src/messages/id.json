@@ -43,8 +43,6 @@
     "changed": "Password diganti. Silakan masuk kembali."
   },
   "nav": {
-    "sample": "Contoh",
-    "sample_items": "Sample Items",
     "inbound": "Inbound",
     "inbound_receipts": "Receipt",
     "inbound_putaway": "Putaway",
@@ -140,24 +138,6 @@
       "reset-password": "Password direset.",
       "revoke-sessions": "Semua sesi dicabut."
     }
-  },
-  "sampleItems": {
-    "description": "Contoh CRUD netral — acuan pola halaman. Staff bisa tambah & ubah, hanya Admin yang bisa menghapus.",
-    "new": "Item baru",
-    "code": "Kode",
-    "name": "Nama",
-    "descriptionLabel": "Deskripsi",
-    "createdBy": "Dibuat oleh",
-    "updatedAt": "Diubah",
-    "empty": "Belum ada item.",
-    "created": "Item dibuat.",
-    "updated": "Item diperbarui.",
-    "activated": "Item diaktifkan.",
-    "deactivated": "Item dinonaktifkan.",
-    "deleted": "Item {code} dihapus.",
-    "editTitle": "Ubah {code}",
-    "confirmDelete": "Hapus {code}?",
-    "confirmDeleteDesc": "Item dihapus permanen dan tidak bisa dikembalikan."
   },
   "products": {
     "description": "Katalog produk gudang. Product ID dibuat otomatis saat produk disimpan.",

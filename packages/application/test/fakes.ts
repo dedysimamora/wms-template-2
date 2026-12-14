@@ -16,7 +16,6 @@ import type {
   ProductDto,
   ReceiptDto,
   PutawayReceiptDto,
-  SampleItemDto,
   SiteDto,
   TransferDto,
   UomCategoryDto,
@@ -76,7 +75,6 @@ export type World = {
   settings: Record<string, { value: string | null; dataType: string }>;
   refresh: Array<RefreshTokenRecord & { hash: string }>;
   audit: AuditEntry[];
-  items: SampleItemDto[];
   products: ProductDto[];
   uomCategories: UomCategoryDto[];
   uoms: UomDto[];
@@ -124,7 +122,7 @@ const user = (id: string, username: string, passwordHash: string, mcp: boolean):
   lockedUntil: null,
 });
 
-/** Dunia awal = cermin seed: admin (ADMIN), staff (STAFF, tanpa hak hapus & tanpa master), auditor (lihat master). */
+/** Dunia awal = cermin seed: admin (ADMIN), staff (STAFF, operasi tanpa hapus & tanpa master), auditor (lihat master). */
 export function world(): World {
   return {
     users: [
@@ -135,7 +133,6 @@ export function world(): World {
     roles: { u1: ['ADMIN'], u2: ['STAFF'], u3: ['AUDITOR'] },
     access: {
       u1: [
-        { menuCode: 'sample_items', ...flags(true, true, true, true) },
         { menuCode: 'admin_users', ...flags(true, true, true, true) },
         { menuCode: 'master_products', ...flags(true, true, true, true) },
         { menuCode: 'master_uom', ...flags(true, true, true, true) },
@@ -148,7 +145,14 @@ export function world(): World {
         { menuCode: 'internal_transfers', ...flags(true, true, true, true) },
         { menuCode: 'inventory_stock', ...flags(true, true, true, true) },
       ],
-      u2: [{ menuCode: 'sample_items', ...flags(true, true, true, false) }],
+      u2: [
+        { menuCode: 'inbound_receipts', ...flags(true, true, true, false) },
+        { menuCode: 'inbound_putaway', ...flags(true, true, true, false) },
+        { menuCode: 'outbound_picking', ...flags(true, true, true, false) },
+        { menuCode: 'outbound_deliveries', ...flags(true, true, true, false) },
+        { menuCode: 'internal_transfers', ...flags(true, true, true, false) },
+        { menuCode: 'inventory_stock', ...flags(true, false, false, false) },
+      ],
       u3: [
         { menuCode: 'master_products', ...flags(true, false, false, false) },
         { menuCode: 'master_uom', ...flags(true, false, false, false) },
@@ -160,12 +164,10 @@ export function world(): World {
     settings: {
       login_max_failed_attempts: { value: '3', dataType: 'integer' },
       lockout_minutes: { value: '15', dataType: 'integer' },
-      enable_sample_items: { value: 'true', dataType: 'boolean' },
       enable_multi_site: { value: 'true', dataType: 'boolean' },
     },
     refresh: [],
     audit: [],
-    items: [],
     products: [],
     uomCategories: [
       {
@@ -410,37 +412,6 @@ export function uow(w: World): UnitOfWork {
     userAdmin: new Proxy({} as Repos['userAdmin'], {
       get: () => () => Promise.reject(new Error('userAdmin tidak di-fake')),
     }),
-    sampleItems: {
-      list: async (q) => {
-        const rows = w.items.filter((i) => !q.status || i.status === q.status);
-        return { rows, total: rows.length };
-      },
-      findById: async (id) => w.items.find((i) => i.id === id) ?? null,
-      codeExists: async (code) => w.items.some((i) => i.code === code),
-      insert: async (p, by) => {
-        const id = `i${w.items.length + 1}`;
-        const now = new Date().toISOString();
-        w.items.push({
-          id,
-          code: p.code,
-          name: p.name,
-          description: p.description ?? null,
-          status: 'ACTIVE',
-          created_by: { id: by, username: by },
-          created_at: now,
-          updated_at: now,
-        });
-        return id;
-      },
-      update: async (id, p) => {
-        const i = w.items.find((x) => x.id === id)!;
-        Object.assign(i, p);
-      },
-      lock: async (id) => w.items.some((i) => i.id === id),
-      delete: async (id) => {
-        w.items = w.items.filter((i) => i.id !== id);
-      },
-    },
     products: {
       list: async (q) => {
         const rows = w.products.filter(

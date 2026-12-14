@@ -5,12 +5,15 @@ konfigurasi monorepo, backend berlapis (Clean/Hexagonal), database + migrasi, **
 refresh token, ganti password, lockout)**, **RBAC per menu & per aksi**, design system, dan deploy
 Docker. Fitur WMS (inbound, stok, picking, dst.) **belum ada** — ditulis ulang di atas pola ini.
 
-Ada dua halaman contoh:
+Halaman acuan saat menulis halaman baru:
 
-| Halaman         | Menu (`menu.code`) | ADMIN                   | STAFF                                  | Fungsinya sebagai acuan                                    |
-| --------------- | ------------------ | ----------------------- | -------------------------------------- | ---------------------------------------------------------- |
-| `/sample/items` | `sample_items`     | lihat/tambah/ubah/hapus | lihat/tambah/ubah (**tanpa hapus**)    | **Pola CRUD lengkap** — salin ini untuk halaman baru       |
-| `/admin/users`  | `admin_users`      | penuh                   | **tidak bisa** (→ /forbidden, API 403) | Kelola user, role, reset password, nonaktifkan, cabut sesi |
+| Halaman             | Menu (`menu.code`) | ADMIN                   | STAFF                                  | Fungsinya sebagai acuan                                    |
+| ------------------- | ------------------ | ----------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| `/master/locations` | `master_locations` | lihat/tambah/ubah/hapus | **tidak bisa** (→ /forbidden, API 403) | **Pola CRUD lengkap** — salin ini untuk halaman baru       |
+| `/admin/users`      | `admin_users`      | penuh                   | **tidak bisa** (→ /forbidden, API 403) | Kelola user, role, reset password, nonaktifkan, cabut sesi |
+
+Hak STAFF = OPERATOR: Inbound, Outbound, dan Internal tanpa hapus, Inventory lihat saja. Matriks lengkap
+ada di `packages/db/seed/seed.sql` §4.
 
 User awal (seed): `admin` dan `staff`, password awal keduanya **`ChangeMe123!`** — wajib diganti
 saat login pertama.
@@ -69,18 +72,18 @@ docs/                         SPESIFIKASI TARGET WMS lengkap (desain dari versi 
 Aturan dependensi (ditegakkan ESLint): `domain` ← `contracts` ← `application` ← `infrastructure` ← `apps/web`.
 Use-case tidak boleh mengimpor Next/Drizzle/pg — hanya port.
 
-## Alur satu request (contoh: staff menghapus item)
+## Alur satu request (contoh: staff menghapus lokasi)
 
 ```
-Browser ──DELETE /api/v1/sample/items/{id}──▶ route.ts
+Browser ──DELETE /api/v1/master/locations/{id}──▶ route.ts
   authed(): cookie access_token valid? CSRF cocok? (else 401/403)
-  └─▶ deleteSampleItem(uow, userId, id)            ← packages/application
-        uow.run(tx):  authorize(r, user, 'sample_items', 'delete')  → STAFF tak punya → 403 FORBIDDEN
+  └─▶ deleteLocation(uow, userId, id)              ← packages/application
+        uow.run(tx):  authorize(r, user, 'master_locations', 'delete')  → STAFF tak punya → 403 FORBIDDEN
                       lock baris → delete → audit_log                 (satu transaksi)
   ◀── { success:false, error:{ code:'FORBIDDEN', ... } }  (status 403)
 ```
 
-Tombol "Hapus" juga tidak dirender untuk staff (`canDelete` dari page.tsx), tapi itu hanya
+Tombol "Hapus" juga tidak dirender untuk user tanpa hak hapus (`canDelete` dari page.tsx), tapi itu hanya
 kenyamanan — **penegakan sebenarnya selalu di server**.
 
 ## Auth & sesi (ringkas)
@@ -100,7 +103,8 @@ Detail desain: `docs/auth-session-wms-baseline.md`, `docs/frontend-design-wms-ba
 ## Cara menambah halaman baru (checklist)
 
 Contoh: halaman **Master UOM** di `/master/uom` → `menu.code` = `master_uom`
-(konvensi: route tanpa `/` awal, `/` dan `-` → `_`). Salin dari file contoh `sample-items` di tiap langkah.
+(konvensi: route tanpa `/` awal, `/` dan `-` → `_`). Salin dari file acuan `locations`
+(fitur FE: `master-locations`) di tiap langkah.
 
 **Database**
 
