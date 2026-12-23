@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '@wms/domain';
 import {
-  createSampleItem,
-  deleteSampleItem,
+  createLocation,
+  deleteLocation,
   getMe,
-  listSampleItems,
+  listLocations,
   login,
   refreshSession,
-  updateSampleItem,
+  updateLocation,
   type AuthDeps,
 } from '../src';
 import { FakeClock, hasher, tokens, uow, world } from './fakes';
@@ -40,15 +40,17 @@ describe('login', () => {
       'admin_users',
       'inbound_putaway',
       'inbound_receipts',
+      'internal_transfers',
       'inventory_stock',
       'master_locations',
       'master_products',
       'master_sites',
       'master_uom',
-      'sample_items',
+      'outbound_deliveries',
+      'outbound_picking',
     ]);
     expect(me.user.must_change_password).toBe(true);
-    expect(me.flags).toEqual({ enable_sample_items: true, enable_multi_site: true });
+    expect(me.flags).toEqual({ enable_multi_site: true });
     expect(d.w.audit.at(-1)?.action).toBe('LOGIN');
   });
   it('username tak dikenal & password salah → pesan identik (anti-enumerasi)', async () => {
@@ -72,10 +74,12 @@ describe('login', () => {
   });
   it('feature flag mati → menu disembunyikan', async () => {
     const d = deps();
-    d.w.settings.enable_sample_items!.value = 'false';
-    const me = await getMe(d, 'u2');
-    expect(me.menuAccess).toEqual({});
-    expect(me.flags.enable_sample_items).toBe(false);
+    expect((await getMe(d, 'u3')).menuAccess).toHaveProperty('master_sites');
+    d.w.settings.enable_multi_site!.value = 'false';
+    const me = await getMe(d, 'u3');
+    expect(me.menuAccess).not.toHaveProperty('master_sites');
+    expect(me.menuAccess).toHaveProperty('master_locations'); // menu tanpa flag tidak terpengaruh
+    expect(me.flags.enable_multi_site).toBe(false);
   });
 });
 
@@ -109,31 +113,29 @@ describe('refresh (rotasi token)', () => {
   });
 });
 
-describe('sample items (contoh CRUD + RBAC per aksi)', () => {
-  const item = { code: 'ITEM-1', name: 'Contoh' };
-  it('staff boleh view/create/edit, TIDAK boleh delete', async () => {
+describe('RBAC per aksi (lewat master_locations)', () => {
+  const item = { warehouse_id: 'wh-1', code: 'Z-01', type: 'STOCK' as const, is_usable: true };
+  const all = { page: 1, per_page: 50, include_system: false, is_usable: undefined };
+  it('hak view/create/edit tanpa delete → hapus ditolak; tiap aksi ter-audit', async () => {
     const d = deps();
-    const created = await createSampleItem(d.uow, 'u2', item);
-    expect((await listSampleItems(d.uow, 'u2', { page: 1, per_page: 50 })).total).toBe(1);
-    expect((await updateSampleItem(d.uow, 'u2', created.id, { name: 'Baru' })).name).toBe('Baru');
-    expect(await reason(deleteSampleItem(d.uow, 'u2', created.id))).toBe('FORBIDDEN/');
-    expect(await reason(deleteSampleItem(d.uow, 'u1', created.id))).toBe('OK');
+    d.w.access.u2 = [
+      { menuCode: 'master_locations', view: true, create: true, edit: true, delete: false },
+    ];
+    const created = await createLocation(d.uow, 'u2', item);
+    expect((await listLocations(d.uow, 'u2', all)).rows.map((l) => l.code)).toContain('Z-01');
+    expect((await updateLocation(d.uow, 'u2', created.id, { is_usable: false })).is_usable).toBe(
+      false,
+    );
+    expect(await reason(deleteLocation(d.uow, 'u2', created.id))).toBe('FORBIDDEN/');
+    expect(await reason(deleteLocation(d.uow, 'u1', created.id))).toBe('OK');
     expect(d.w.audit.map((a) => a.action)).toEqual(['CREATE', 'UPDATE', 'DELETE']);
   });
-  it('kode duplikat → 409 CODE_TAKEN', async () => {
+  it('role tanpa akses menu → 403 (deny-by-default)', async () => {
     const d = deps();
-    await createSampleItem(d.uow, 'u1', item);
-    expect(await reason(createSampleItem(d.uow, 'u1', item))).toBe('CONFLICT/CODE_TAKEN');
-  });
-  it('user tanpa role → 403 (deny-by-default)', async () => {
-    const d = deps();
-    d.w.access.u2 = [];
-    expect(await reason(listSampleItems(d.uow, 'u2', { page: 1, per_page: 50 }))).toBe(
-      'FORBIDDEN/',
-    );
+    expect(await reason(listLocations(d.uow, 'u2', all))).toBe('FORBIDDEN/');
   });
   it('id tak ada → 404', async () => {
     const d = deps();
-    expect(await reason(updateSampleItem(d.uow, 'u1', 'x', { name: 'A' }))).toBe('NOT_FOUND/');
+    expect(await reason(updateLocation(d.uow, 'u1', 'x', { is_usable: false }))).toBe('NOT_FOUND/');
   });
 });

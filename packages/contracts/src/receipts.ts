@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { listQuery, uuid } from './common';
-import { PRODUCT_TRACEABILITIES, type ProductTraceability } from './products';
+import type { ProductTraceability } from './products';
 
 export const OPERATION_STATUSES = ['DRAFT', 'READY', 'IN_PROGRESS', 'DONE', 'CANCELLED'] as const;
 export type OperationStatus = (typeof OPERATION_STATUSES)[number];

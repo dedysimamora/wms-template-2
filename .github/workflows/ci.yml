@@ -34,7 +34,7 @@ jobs:
         with: { node-version-file: .nvmrc }
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:integration # migrasi + seed, auth, matriks RBAC, users, sample items, konkurensi
+      - run: pnpm test:integration # migrasi + seed, auth, matriks RBAC, users, locations, konkurensi
 
   build-smoke:
     needs: [quality]

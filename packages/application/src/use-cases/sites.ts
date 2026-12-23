@@ -10,14 +10,9 @@ import {
   mergeMenuAccess,
   toPermissionMap,
 } from '@wms/domain';
-import type {
-  SiteCreate,
-  SiteUpdate,
-  WarehouseCreate,
-  WarehouseUpdate,
-} from '@wms/contracts';
+import type { SiteCreate, SiteUpdate, WarehouseCreate, WarehouseUpdate } from '@wms/contracts';
 import type { Repos, UnitOfWork } from '../ports';
-import { authorize, isTrue, permissionsOf } from './authorize';
+import { authorize, authorizeAnyView, isTrue, permissionsOf } from './authorize';
 
 const MENU = 'master_sites';
 
@@ -94,12 +89,7 @@ export async function createSite(uow: UnitOfWork, actor: string, input: SiteCrea
   });
 }
 
-export async function updateSite(
-  uow: UnitOfWork,
-  actor: string,
-  id: string,
-  input: SiteUpdate,
-) {
+export async function updateSite(uow: UnitOfWork, actor: string, id: string, input: SiteUpdate) {
   return uow.run(async (r) => {
     await requireMultiSite(r);
     await authorize(r, actor, MENU, 'edit');
@@ -144,18 +134,15 @@ export async function deleteSite(uow: UnitOfWork, actor: string, id: string) {
 /** Lookup gudang (tanpa gate enable_multi_site). Juga untuk lokasi / inventory / inbound. */
 export async function listWarehouseOptions(uow: UnitOfWork, actor: string) {
   return uow.run(async (r) => {
-    const menus = [MENU, 'master_locations', 'inventory_stock', 'inbound_receipts'] as const;
-    let last: unknown;
-    for (const m of menus) {
-      try {
-        await authorize(r, actor, m, 'view');
-        return r.sites.listWarehouseOptions();
-      } catch (e) {
-        if (!isDomainError(e) || e.code !== 'FORBIDDEN') throw e;
-        last = e;
-      }
-    }
-    throw last;
+    await authorizeAnyView(r, actor, [
+      MENU,
+      'master_locations',
+      'inventory_stock',
+      'inbound_receipts',
+      'outbound_picking',
+      'internal_transfers',
+    ]);
+    return r.sites.listWarehouseOptions();
   });
 }
 

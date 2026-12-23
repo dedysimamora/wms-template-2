@@ -1,5 +1,7 @@
 # Schema Migration — WMS Baseline
 
+> **Berlaku, dengan catatan untuk repo ini:** fasenya sudah **pasca-rilis**, yaitu migrasi `0001`–`0007` beku dan perubahan = migrasi baru. Yang tidak ada di sini: paritas `docs/schema` ↔ migrasi, `catalog.ts`, dan salinan seed/`ddl-validation`. `docs/schema-wms-baseline.sql` adalah schema **target**, bukan hasil migrasi repo ini. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) §5.
+
 **Strategi migrasi schema lintas-instalasi (forward-only, terversi, terlacak) · merealisasikan OQ-9**
 
 Versi: 1.2 · 24 September 2026 · Pembaruan 1.2: aturan paritas docs↔migrasi (skema kumulatif, paritas katalog) + kebijakan pra-rilis (baseline `0001` ditimpa sampai rilis pertama, lalu beku via checksum). Pembaruan 1.1: rekonsiliasi drizzle-kit (penamaan & tabel pelacak) dengan `schema_migration`; objek non-tabel via custom migration; aturan enum.

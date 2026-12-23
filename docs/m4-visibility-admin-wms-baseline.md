@@ -1,5 +1,7 @@
 # M4 Visibility & Admin — Desain Implementasi · WMS Baseline
 
+> **ARSIP — repo lama `wms-template`.** Status "selesai", perintah, skrip, dan path di dokumen ini umumnya tidak berlaku di repo ini. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md).
+
 **Bagaimana milestone M4 (Stock Adjustment, in-transit & transit loss, Handling Units, Traceability, Reports + export, Audit Log, Users/Roles/Access, API key & Integration Events, Configuration, sisa Master Data, Dashboard) direalisasikan di kode · pelengkap test-delivery §12**
 
 Versi: 1.0 · 13 Oktober 2026 (rancangan 0.1 → dikonfirmasi 0.2 → diimplementasi 1.0 pada hari yang sama)

@@ -63,9 +63,7 @@ describe('sites & warehouses', () => {
     const w = world();
     w.settings.enable_multi_site!.value = 'false';
     expect(await reason(createSite(uow(w), 'u1', { code: 'X', name: 'X' }))).toBe('NOT_FOUND/');
-    expect(
-      await reason(updateWarehouse(uow(w), 'u1', 'wh-1', { name: 'Renamed WH' })),
-    ).toBe('OK');
+    expect(await reason(updateWarehouse(uow(w), 'u1', 'wh-1', { name: 'Renamed WH' }))).toBe('OK');
     expect(w.warehouses.find((x) => x.id === 'wh-1')!.name).toBe('Renamed WH');
   });
 
@@ -82,8 +80,6 @@ describe('sites & warehouses', () => {
     const w = world();
     const after = await updateSite(uow(w), 'u1', 'site-main', { name: 'HQ' });
     expect(after.name).toBe('HQ');
-    expect(await reason(createSite(uow(w), 'u3', { code: 'Z', name: 'Z' }))).toBe(
-      'FORBIDDEN/',
-    );
+    expect(await reason(createSite(uow(w), 'u3', { code: 'Z', name: 'Z' }))).toBe('FORBIDDEN/');
   });
 });

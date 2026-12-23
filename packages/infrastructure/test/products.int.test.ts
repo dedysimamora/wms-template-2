@@ -6,6 +6,8 @@ import {
   createProduct,
   createUser,
   effectiveMenuAccess,
+  findProductOption,
+  listBinOptions,
   listProducts,
   listRoles,
 } from '@wms/application';
@@ -114,7 +116,10 @@ describe('listProducts (SQL nyata)', () => {
     expect(kg.rows.map((p) => p.name)).toEqual(['Gula Pasir 1 kg']);
     expect(kg.total).toBe(1);
     const serial = await listProducts(t.c.uow, admin, { ...all, traceability: 'SERIAL' });
-    expect(serial.rows.map((p) => p.name)).toEqual(['Laptop 14"']);
+    // Seed mockup juga punya produk SERIAL, jadi yang diperiksa filternya, bukan jumlahnya.
+    expect(serial.rows.map((p) => p.name)).toContain('Laptop 14"');
+    expect(serial.rows.map((p) => p.name)).not.toContain('Gula Pasir 1 kg');
+    expect(serial.rows.every((p) => p.traceability === 'SERIAL')).toBe(true);
     // `%` di input di-escape → bukan wildcard
     expect((await listProducts(t.c.uow, admin, { ...all, q: '100%' })).total).toBe(1);
     expect((await listProducts(t.c.uow, admin, { ...all, q: 'gula' })).total).toBe(1);
@@ -125,5 +130,37 @@ describe('listProducts (SQL nyata)', () => {
     expect(page1.total).toBeGreaterThan(2);
     // default: terbaru dibuat dulu
     expect((await listProducts(t.c.uow, admin, all)).rows[0]!.name).toBe('Laptop 14"');
+  });
+});
+
+describe('lookup untuk role operasional (SQL nyata, hak dari seed)', () => {
+  it('staff: produk dengan kode persis, walau banyak kode lain yang mirip', async () => {
+    await createProduct(t.c.products, admin, { ...input, name: 'Pendek', barcode: 'LOOK-1' });
+    await createProduct(t.c.products, admin, { ...input, name: 'Panjang', barcode: 'LOOK-10' });
+    const find = (code: string) => findProductOption(t.c.uow, staff, { code });
+    expect((await find('LOOK-1'))?.name).toBe('Pendek');
+    expect(await find('LOOK')).toBeNull();
+    expect(await find('LOOK-%')).toBeNull();
+
+    const bolt = (await find('TEST-BOLT-M8'))!; // dari seed
+    expect(Object.keys(bolt).sort()).toEqual(['code', 'id', 'name']);
+    expect(await find(bolt.code.toLowerCase())).toEqual(bolt);
+  });
+
+  it('barcode yang sama dengan Product ID produk lain → produk pemilik barcode', async () => {
+    const asli = await createProduct(t.c.products, admin, { ...input, name: 'Asli' });
+    await createProduct(t.c.products, admin, { ...input, name: 'Menyamar', barcode: asli.code });
+    expect((await findProductOption(t.c.uow, staff, { code: asli.code }))?.name).toBe('Menyamar');
+  });
+
+  it('staff: bin STOCK aktif di gudang; daftar master tetap 403', async () => {
+    const wh = (await t.c.pool.query<{ id: string }>(`SELECT id FROM warehouse WHERE code='WH1'`))
+      .rows[0]!.id;
+    const bins = await listBinOptions(t.c.uow, staff, { warehouse_id: wh });
+    expect(bins.rows.map((b) => b.code)).toEqual(['A-01-01-01', 'A-01-01-02']);
+    expect(bins.total).toBe(2);
+    expect(await reason(listProducts(t.c.uow, staff, { page: 1, per_page: 50 }))).toBe(
+      'FORBIDDEN/',
+    );
   });
 });

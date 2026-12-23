@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { schema } from '@wms/db';
 import type { ProductInsert, ProductRepository } from '@wms/application';
 import type { ProductDto, ProductListQuery } from '@wms/contracts';
@@ -93,6 +93,16 @@ export class DrizzleProductRepository implements ProductRepository {
   async findById(id: string) {
     const [r] = await this.base().where(eq(product.id, id)).limit(1);
     return r ? DrizzleProductRepository.dto(r) : null;
+  }
+
+  async findOptionByCode(code: string) {
+    const [r] = await this.tx
+      .select({ id: product.id, code: product.code, name: product.name })
+      .from(product)
+      .where(or(eq(product.barcode, code), eq(product.code, code.toUpperCase())))
+      .orderBy(sql`(${product.barcode} IS NOT DISTINCT FROM ${code}) DESC`)
+      .limit(1);
+    return r ?? null;
   }
 
   async uomIdByCode(code: string) {

@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { FieldError, Input, Label } from '@/components/ui/input';
+import { FieldError, Input, Label, Textarea } from '@/components/ui/input';
 import { Field } from '@/features/shared/panel';
 import { cn } from '@/lib/cn';
 import { errorText } from '@/services/http';
@@ -57,7 +57,7 @@ export function ProductForm({ onDone }: { onDone: () => void }) {
     <form
       noValidate
       onSubmit={handleSubmit((v) => save.mutate(v))}
-      className="mb-8 grid gap-6 rounded-xl border border-border bg-surface-2/40 p-4 md:grid-cols-[minmax(0,1fr)_14rem] md:p-6"
+      className="grid gap-6 md:grid-cols-[minmax(0,1fr)_14rem]"
     >
       <div className="grid content-start gap-4 sm:grid-cols-2">
         <Field id="p-id" label={t('products.productId')}>
@@ -93,13 +93,12 @@ export function ProductForm({ onDone }: { onDone: () => void }) {
 
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="p-desc">{optional(t('products.descriptionLabel'))}</Label>
-          <textarea
+          <Textarea
             id="p-desc"
             rows={3}
             placeholder={t('products.descriptionPlaceholder')}
             aria-invalid={!!err.description}
             aria-describedby="p-desc-e"
-            className="w-full rounded-lg border border-border bg-surface-1 px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground hover:border-border-strong focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 focus-visible:outline-none aria-invalid:border-danger-fg"
             {...register('description')}
           />
           <FieldError id="p-desc-e" message={err.description?.message} />
@@ -112,16 +111,11 @@ export function ProductForm({ onDone }: { onDone: () => void }) {
               <label
                 key={v}
                 className={cn(
-                  'flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-surface-1 p-3 text-sm shadow-xs transition-colors hover:border-border-strong has-focus-visible:ring-[3px] has-focus-visible:ring-ring/25',
+                  'flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-surface-1 p-3 text-sm transition-colors hover:border-border-strong has-focus-visible:ring-[3px] has-focus-visible:ring-ring/25',
                   trace === v && 'border-primary ring-1 ring-primary',
                 )}
               >
-                <input
-                  type="radio"
-                  value={v}
-                  className="mt-0.5 accent-(--primary)"
-                  {...register('traceability')}
-                />
+                <input type="radio" value={v} className="mt-0.5" {...register('traceability')} />
                 <span>
                   <span className="block font-medium">{t(`products.trace.${v}`)}</span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -153,7 +147,7 @@ export function ProductForm({ onDone }: { onDone: () => void }) {
         <PictureInput id="p-picture" value={picture} onChange={setPicture} />
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-border pt-4 md:col-span-2">
+      <div className="flex justify-end gap-2 md:col-span-2">
         <Button type="button" variant="secondary" onClick={onDone} disabled={save.isPending}>
           {t('app.cancel')}
         </Button>

@@ -30,7 +30,7 @@ onboard() { # <jar> <username> <password baru>
   new=$(printf '{"username":"%s","password":"%s"}' "$2" "$3")
   change=$(printf '{"current_password":"ChangeMe123!","new_password":"%s"}' "$3")
   check "$2: login seed" "$(call "$1" POST /api/v1/auth/login "$seed" no)" 200 '"must_change_password":true'
-  check "$2: API diblok sebelum ganti password" "$(call "$1" GET /api/v1/sample/items)" 403 'MUST_CHANGE_PASSWORD'
+  check "$2: API diblok sebelum ganti password" "$(call "$1" GET /api/v1/master/locations)" 403 'MUST_CHANGE_PASSWORD'
   check "$2: ganti password" "$(call "$1" POST /api/v1/auth/change-password "$change")" 200
   check "$2: login password baru" "$(call "$1" POST /api/v1/auth/login "$new" no)" 200 '"must_change_password":false'
 }
@@ -45,12 +45,17 @@ check 'origin asing ditolak (CSRF)' "$(curl -s -o "$T/body" -w '%{http_code}' -X
 # ── admin ──
 onboard a admin 'AdminSmoke2026'
 check 'admin: password lemah ditolak' "$(call a POST /api/v1/auth/change-password '{"current_password":"AdminSmoke2026","new_password":"pendek"}')" 400 'VALIDATION_ERROR'
-check 'admin: create item'        "$(call a POST /api/v1/sample/items '{"code":"SMOKE-1","name":"Smoke"}')" 201 '"code":"SMOKE-1"'
+check 'admin: daftar gudang'      "$(call a GET /api/v1/master/warehouses)" 200 '"code":"WH1"'
+WH=$(grep -o '"id":"[^"]*","code":"WH1"' "$T/body" | head -1 | cut -d'"' -f4)
+LOCATION=$(printf '{"warehouse_id":"%s","code":"SMOKE-1","type":"STOCK"}' "$WH")
+check 'admin: create lokasi'      "$(call a POST /api/v1/master/locations "$LOCATION")" 201 '"code":"SMOKE-1"'
 ID=$(grep -o '"id":"[^"]*"' "$T/body" | head -1 | cut -d'"' -f4)
-check 'admin: kode duplikat → 409' "$(call a POST /api/v1/sample/items '{"code":"SMOKE-1","name":"Lagi"}')" 409 'CODE_TAKEN'
-check 'admin: payload invalid → 400' "$(call a POST /api/v1/sample/items '{"code":""}')" 400 'VALIDATION_ERROR'
-check 'admin: list + cari'        "$(call a GET '/api/v1/sample/items?q=smoke')" 200 '"total":1'
-check 'admin: patch'              "$(call a PATCH "/api/v1/sample/items/$ID" '{"name":"Smoke 2"}')" 200 'Smoke 2'
+check 'admin: kode duplikat → 409' "$(call a POST /api/v1/master/locations "$LOCATION")" 409 'CODE_TAKEN'
+check 'admin: payload invalid → 400' "$(call a POST /api/v1/master/locations '{"code":""}')" 400 'VALIDATION_ERROR'
+check 'admin: list + cari'        "$(call a GET '/api/v1/master/locations?q=smoke')" 200 '"total":1'
+check 'admin: patch'              "$(call a PATCH "/api/v1/master/locations/$ID" '{"is_usable":false}')" 200 '"is_usable":false'
+check 'admin: halaman Beranda'    "$(page a /)" 200
+check 'admin: halaman Locations'  "$(page a /master/locations)" 200
 check 'admin: daftar user'        "$(call a GET /api/v1/admin/users)" 200 '"username":"staff"'
 check 'admin: halaman Users'      "$(page a /admin/users)" 200
 check 'admin: rute asing → 404'   "$(page a /rahasia/x)" 404
@@ -58,14 +63,13 @@ check 'refresh (rotasi) + CSRF'   "$(call a POST /api/v1/auth/refresh '')" 200
 
 # ── staff ──
 onboard s staff 'StaffSmoke2026'
-check 'staff: list item'          "$(call s GET /api/v1/sample/items)" 200 '"SMOKE-1"'
-check 'staff: edit item'          "$(call s PATCH "/api/v1/sample/items/$ID" '{"status":"INACTIVE"}')" 200 '"INACTIVE"'
-check 'staff: hapus item → 403'   "$(call s DELETE "/api/v1/sample/items/$ID")" 403 'FORBIDDEN'
+check 'staff: halaman Receipts'   "$(page s /inbound/receipts)" 200
+check 'staff: API lokasi → 403'   "$(call s GET /api/v1/master/locations)" 403 'FORBIDDEN'
+check 'staff: hapus lokasi → 403' "$(call s DELETE "/api/v1/master/locations/$ID")" 403 'FORBIDDEN'
 check 'staff: API users → 403'    "$(call s GET /api/v1/admin/users)" 403 'FORBIDDEN'
 check 'staff: halaman Users → /forbidden' "$(curl -s -o /dev/null -w '%{http_code}' -b "$T/s" "$B/admin/users")" 307
-check 'staff: halaman Sample Items' "$(page s /sample/items)" 200
 
-check 'admin: hapus item'         "$(call a DELETE "/api/v1/sample/items/$ID")" 200 '"deleted":true'
+check 'admin: hapus lokasi'       "$(call a DELETE "/api/v1/master/locations/$ID")" 200 '"deleted":true'
 check 'logout'                    "$(call a POST /api/v1/auth/logout '')" 200
 check 'setelah logout → 401'      "$(call a GET /api/v1/auth/me)" 401
 

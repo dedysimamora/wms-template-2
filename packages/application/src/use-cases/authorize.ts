@@ -11,10 +11,9 @@ import type { Repos } from '../ports';
 
 /**
  * Menu yang disembunyikan bila feature flag-nya mati (app_setting). Contoh: matikan
- * `enable_sample_items` → menu Sample Items hilang dari sidebar DAN API-nya 403.
+ * `enable_multi_site` → menu Sites & Warehouses hilang dari sidebar DAN API-nya 403.
  */
 const MENU_FLAGS: Record<string, string> = {
-  sample_items: 'enable_sample_items',
   master_sites: 'enable_multi_site',
 };
 
@@ -54,4 +53,18 @@ export async function authorize(
   if (!can(await permissionsOf(repos, userId), menuCode, action)) {
     throw new DomainError('FORBIDDEN', undefined, `Tidak berhak ${action} pada ${menuCode}`);
   }
+}
+
+/**
+ * Guard untuk lookup lintas menu (opsi gudang, satuan, produk, bin): cukup hak LIHAT di salah satu menu yang
+ * memakainya. Hanya untuk data ringkas pengisi pilihan; daftar lengkap dan perubahan tetap memakai `authorize`.
+ */
+export async function authorizeAnyView(repos: Repos, userId: string, menuCodes: readonly string[]) {
+  const permissions = await permissionsOf(repos, userId);
+  if (!menuCodes.some((m) => can(permissions, m, 'view')))
+    throw new DomainError(
+      'FORBIDDEN',
+      undefined,
+      `Tidak berhak view pada ${menuCodes.join(' / ')}`,
+    );
 }

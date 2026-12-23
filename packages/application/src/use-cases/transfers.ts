@@ -13,6 +13,8 @@ import type {
 } from '@wms/contracts';
 import type { UnitOfWork } from '../ports';
 import { authorize } from './authorize';
+import { huAtDest, planHus } from './hu-identity';
+import { ledgerUomId } from './ledger-uom';
 
 const MENU = 'internal_transfers';
 const OP_TYPE_CODE = 'INT_TRANSFER';
@@ -24,12 +26,20 @@ function utcYear(d: Date): number {
 
 function assertDraft(status: string) {
   if (status !== 'DRAFT')
-    throw new DomainError('BUSINESS_RULE', 'INVALID_TRANSITION', 'Hanya transfer DRAFT yang bisa diubah');
+    throw new DomainError(
+      'BUSINESS_RULE',
+      'INVALID_TRANSITION',
+      'Hanya transfer DRAFT yang bisa diubah',
+    );
 }
 
 function assertNotTrace(productTrace: string) {
   if (productTrace !== 'NONE')
-    throw new DomainError('BUSINESS_RULE', 'NOT_SUPPORTED', 'Traceability produk belum didukung di slice ini');
+    throw new DomainError(
+      'BUSINESS_RULE',
+      'NOT_SUPPORTED',
+      'Traceability produk belum didukung di slice ini',
+    );
 }
 
 async function loadTransfer(r: Parameters<Parameters<UnitOfWork['run']>[0]>[0], id: string) {
@@ -51,7 +61,11 @@ async function qtyBaseForLine(
   if (!productUom || !lineUom || !lineUom.is_active)
     throw new DomainError('NOT_FOUND', 'UOM_NOT_FOUND', 'Satuan tidak ditemukan');
   if (lineUom.category.id !== productUom.category.id)
-    throw new DomainError('BUSINESS_RULE', 'CATEGORY_MISMATCH', 'Satuan harus satu kategori dengan UOM produk');
+    throw new DomainError(
+      'BUSINESS_RULE',
+      'CATEGORY_MISMATCH',
+      'Satuan harus satu kategori dengan UOM produk',
+    );
   const base = convertUomQty(qty, Number(lineUom.ratio_to_ref), Number(productUom.ratio_to_ref));
   return { product, qtyBase: base, lineUom };
 }
@@ -64,9 +78,17 @@ async function assertStockBin(
 ) {
   const loc = await r.locations.findById(locationId);
   if (!loc || !loc.is_usable || loc.type !== 'STOCK')
-    throw new DomainError('BUSINESS_RULE', 'INVALID_BIN', `${label} harus tipe STOCK dan dapat dipakai`);
+    throw new DomainError(
+      'BUSINESS_RULE',
+      'INVALID_BIN',
+      `${label} harus tipe STOCK dan dapat dipakai`,
+    );
   if (loc.warehouse?.id !== warehouseId)
-    throw new DomainError('BUSINESS_RULE', 'INVALID_BIN', `${label} harus di gudang transfer yang sama`);
+    throw new DomainError(
+      'BUSINESS_RULE',
+      'INVALID_BIN',
+      `${label} harus di gudang transfer yang sama`,
+    );
   return loc;
 }
 
@@ -177,7 +199,12 @@ export async function addTransferLine(
     if (!product) throw new DomainError('NOT_FOUND', undefined, 'Produk tidak ditemukan');
     assertNotTrace(product.traceability);
     const resolvedUomId = input.uom_id ?? product.uom.id;
-    const { qtyBase, lineUom } = await qtyBaseForLine(r, input.product_id, resolvedUomId, input.qty);
+    const { qtyBase, lineUom } = await qtyBaseForLine(
+      r,
+      input.product_id,
+      resolvedUomId,
+      input.qty,
+    );
     const lineId = await r.transfers.insertLine({
       operationId: transferId,
       productId: input.product_id,
@@ -313,11 +340,20 @@ export async function confirmTransfer(uow: UnitOfWork, actor: string, id: string
     for (const line of before.lines) {
       assertNotTrace(line.product.traceability);
       if (!line.from_location || !line.to_location)
-        throw new DomainError('BUSINESS_RULE', undefined, 'Semua baris harus punya bin sumber dan tujuan');
+        throw new DomainError(
+          'BUSINESS_RULE',
+          undefined,
+          'Semua baris harus punya bin sumber dan tujuan',
+        );
       if (line.from_location.id === line.to_location.id)
-        throw new DomainError('BUSINESS_RULE', 'INVALID_BIN', 'Bin sumber dan tujuan harus berbeda');
+        throw new DomainError(
+          'BUSINESS_RULE',
+          'INVALID_BIN',
+          'Bin sumber dan tujuan harus berbeda',
+        );
     }
     const now = new Date();
+    const taken = [];
     for (const line of before.lines) {
       const consumed = await r.transfers.consumeAvailable({
         productId: line.product.id,
@@ -330,30 +366,37 @@ export async function confirmTransfer(uow: UnitOfWork, actor: string, id: string
           'INSUFFICIENT_STOCK',
           'Stok AVAILABLE tidak cukup saat konfirmasi',
         );
-      for (const part of consumed) {
-        await r.transfers.addQuantAvailable({
-          productId: line.product.id,
-          locationId: line.to_location!.id,
-          huId: part.huId,
-          qty: part.qty,
-        });
-        await r.transfers.insertStockMove({
-          operationId: id,
-          productId: line.product.id,
-          huId: part.huId,
-          fromLocationId: line.from_location!.id,
-          toLocationId: line.to_location!.id,
-          fromStatus: 'AVAILABLE',
-          toStatus: 'AVAILABLE',
-          qty: part.qty,
-          uomId: line.uom.id,
-          userId: actor,
-          movedAt: now,
-        });
-        if (part.huId) await r.transfers.moveHu(part.huId, line.to_location!.id);
-      }
+      const uomId = await ledgerUomId(r, line.product.id);
+      taken.push(
+        ...consumed.map((part) => ({ ...part, line, uomId, destId: line.to_location!.id })),
+      );
       await r.transfers.setLineDone(line.id, line.qty_base);
     }
+    const plan = await planHus(taken, (huId) => r.transfers.huHasStock(huId));
+    for (const part of taken) {
+      const huId = huAtDest(plan, part);
+      await r.transfers.addQuantAvailable({
+        productId: part.line.product.id,
+        locationId: part.destId,
+        huId,
+        qty: part.qty,
+      });
+      await r.transfers.insertStockMove({
+        operationId: id,
+        productId: part.line.product.id,
+        huId,
+        fromLocationId: part.line.from_location!.id,
+        toLocationId: part.destId,
+        fromStatus: 'AVAILABLE',
+        toStatus: 'AVAILABLE',
+        qty: part.qty,
+        uomId: part.uomId,
+        userId: actor,
+        movedAt: now,
+      });
+    }
+    for (const [huId, destId] of plan.whole) await r.transfers.moveHu(huId, destId);
+    for (const huId of plan.emptied) await r.transfers.closeHu(huId, 'EMPTY');
     await r.transfers.markConfirmed(id, now);
     const after = (await r.transfers.findById(id))!;
     await r.audit.log({

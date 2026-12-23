@@ -64,7 +64,7 @@ export class DrizzleStockRepository implements StockRepository {
       .leftJoin(batch, eq(batch.id, quant.batchId))
       .leftJoin(handlingUnit, eq(handlingUnit.id, quant.huId))
       .where(where)
-      .orderBy(asc(product.code), asc(location.code), asc(handlingUnit.code))
+      .orderBy(asc(product.code), asc(location.code), asc(handlingUnit.code), asc(quant.id))
       .limit(per)
       .offset((page - 1) * per);
 

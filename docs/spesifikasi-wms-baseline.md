@@ -1,5 +1,7 @@
 # Spesifikasi Sistem WMS Baseline
 
+> **SPESIFIKASI TARGET.** Tidak semuanya sudah ada di repo ini, dan sebagian sengaja menyimpang. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) · rencana: [`roadmap.md`](roadmap.md).
+
 **Dokumen desain — Warehouse Management System (WMS) generik, single-tenant, multi-industri**
 
 Versi: 1.3 · Disusun: 23 September 2026 · Diperbarui: 24 September 2026 · Pembaruan v1.3: koreksi audit desain — semua perubahan stok lewat operasi (adjustment/QA/carton break), status quant tercatat di ledger, reservasi per line, RBAC per operation type + menu Scrap Approval (anti self-approval), zona waktu per warehouse, klaim tugas, konvensi kode menu.

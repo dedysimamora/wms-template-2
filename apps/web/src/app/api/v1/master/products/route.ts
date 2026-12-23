@@ -1,11 +1,21 @@
-import { createProduct, listProducts } from '@wms/application';
-import { PRODUCT_IMAGE_MAX_BYTES, productCreate, productListQuery } from '@wms/contracts';
+import { createProduct, findProductOption, listProducts } from '@wms/application';
+import {
+  PRODUCT_IMAGE_MAX_BYTES,
+  productCreate,
+  productListQuery,
+  productLookupQuery,
+} from '@wms/contracts';
 import { DomainError } from '@wms/domain';
 import { container } from '@/server/container';
 import { authed, ok, paged, parseQuery } from '@/server/http';
 
 /** GET /api/v1/master/products?q=&uom_code=&traceability=&page=&per_page=&sort= */
 export const GET = authed(async (ctx) => {
+  // lookup ringkas untuk baris dokumen: ?options=true&code= → satu produk atau null
+  if (new URL(ctx.req.url).searchParams.get('options') === 'true') {
+    const { code } = parseQuery(ctx.req, productLookupQuery);
+    return ok(await findProductOption(container().uow, ctx.userId, { code }));
+  }
   const q = parseQuery(ctx.req, productListQuery);
   return paged(await listProducts(container().uow, ctx.userId, q), q);
 });

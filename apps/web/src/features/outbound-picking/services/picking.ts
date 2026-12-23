@@ -20,8 +20,7 @@ export const pickingKeys = {
 export const fetchDeliveries = (q: Partial<DeliveryListQuery>) =>
   api<DeliveryDto[]>(`${PATH}?${qs(q)}`);
 
-export const fetchDelivery = (id: string) =>
-  api<DeliveryDto>(`${PATH}/${id}`).then((r) => r.data);
+export const fetchDelivery = (id: string) => api<DeliveryDto>(`${PATH}/${id}`).then((r) => r.data);
 
 export const createDeliveryApi = (p: DeliveryCreate) =>
   api<DeliveryDto>(PATH, { method: 'POST', json: p }).then((r) => r.data);

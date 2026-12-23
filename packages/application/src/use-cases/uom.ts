@@ -6,7 +6,6 @@ import {
   DomainError,
   formatUomQty,
   fromOdooTypeRatio,
-  isDomainError,
   suggestUomCode,
 } from '@wms/domain';
 import type {
@@ -18,7 +17,7 @@ import type {
   UomUpdate,
 } from '@wms/contracts';
 import type { UnitOfWork } from '../ports';
-import { authorize } from './authorize';
+import { authorize, authorizeAnyView } from './authorize';
 
 const MENU = 'master_uom';
 
@@ -27,7 +26,8 @@ function mapOdooInput(uomType: UomCreate['uom_type'], ratio: number) {
     return fromOdooTypeRatio(uomType, ratio);
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Rasio/tipe tidak valid';
-    const reason = msg.includes('≥ 1') || msg.includes('ratio harus') ? 'INVALID_RATIO' : 'INVALID_REFERENCE';
+    const reason =
+      msg.includes('≥ 1') || msg.includes('ratio harus') ? 'INVALID_RATIO' : 'INVALID_REFERENCE';
     throw new DomainError('BUSINESS_RULE', reason, msg);
   }
 }
@@ -116,12 +116,7 @@ export async function listUom(uow: UnitOfWork, actor: string, q: UomListQuery) {
 /** Lookup aktif untuk dropdown produk. */
 export async function listUomOptions(uow: UnitOfWork, actor: string) {
   return uow.run(async (r) => {
-    try {
-      await authorize(r, actor, MENU, 'view');
-    } catch (e) {
-      if (!isDomainError(e) || e.code !== 'FORBIDDEN') throw e;
-      await authorize(r, actor, 'master_products', 'view');
-    }
+    await authorizeAnyView(r, actor, [MENU, 'master_products']);
     return r.uom.listOptions();
   });
 }

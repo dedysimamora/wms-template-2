@@ -108,7 +108,11 @@ export class DrizzleSiteRepository implements SiteRepository {
   }
 
   async siteCodeExists(code: string) {
-    const [r] = await this.tx.select({ id: site.id }).from(site).where(eq(site.code, code)).limit(1);
+    const [r] = await this.tx
+      .select({ id: site.id })
+      .from(site)
+      .where(eq(site.code, code))
+      .limit(1);
     return !!r;
   }
 

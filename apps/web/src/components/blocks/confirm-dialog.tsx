@@ -78,7 +78,7 @@ export function ConfirmDialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) dismiss();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-border bg-surface-1 p-0 text-foreground shadow-lg backdrop:bg-black/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-border bg-surface-1 p-0 text-foreground shadow-popover backdrop:bg-black/40"
     >
       <div className="flex gap-4 p-5">
         <span
@@ -117,7 +117,7 @@ export function ConfirmDialog({
           disabled={loading}
           onClick={dismiss}
         >
-          {cancelLabel ?? t('back')}
+          {cancelLabel ?? t('cancel')}
         </Button>
         <Button
           type="button"

@@ -13,7 +13,6 @@ BEGIN;
 -- (lihat MENU_FLAGS di packages/application/src/use-cases/authorize.ts) hilang saat flag mati.
 -- =============================================================
 INSERT INTO app_setting (key, value, data_type, description) VALUES
-  ('enable_sample_items',       'true', 'boolean', 'Contoh feature flag: tampilkan menu Sample Items'),
   ('enable_multi_site',         'true', 'boolean', 'Tampilkan menu Sites & Warehouses (multi pabrik/gudang)'),
   ('enable_lpn',                'true', 'boolean', 'Generate LPN saat submit receipt'),
   ('login_max_failed_attempts', '5',    'integer', 'Ambang gagal login sebelum akun terkunci'),
@@ -26,11 +25,10 @@ ON CONFLICT (key) DO NOTHING;
 -- Tambah halaman baru = tambah baris di sini + di katalog FE (apps/web/src/config/app.config.ts).
 -- =============================================================
 INSERT INTO menu (code, name, route, parent_id, icon, sort_order) VALUES
-  ('sample',    'Sample',         NULL, NULL, 'box',      1),
-  ('inbound',   'Inbound',        NULL, NULL, 'box',      2),
-  ('outbound',  'Outbound',       NULL, NULL, 'box',      3),
-  ('internal',  'Internal',       NULL, NULL, 'box',      4),
-  ('inventory', 'Inventory',      NULL, NULL, 'box',      5),
+  ('inbound',   'Inbound',        NULL, NULL, 'arrow-down-to-line',      2),
+  ('outbound',  'Outbound',       NULL, NULL, 'truck',      3),
+  ('internal',  'Internal',       NULL, NULL, 'arrow-left-right',      4),
+  ('inventory', 'Inventory',      NULL, NULL, 'boxes',      5),
   ('master',    'Master Data',    NULL, NULL, 'database', 6),
   ('admin',     'Administration', NULL, NULL, 'shield',   9)
 ON CONFLICT (code) DO NOTHING;
@@ -38,7 +36,6 @@ ON CONFLICT (code) DO NOTHING;
 INSERT INTO menu (code, name, route, parent_id, sort_order)
 SELECT c.code, c.name, c.route, p.id, c.sort_order
 FROM (VALUES
-  ('sample_items',        'Sample Items', '/sample/items',        'sample',    1),
   ('inbound_receipts',    'Receipts',     '/inbound/receipts',    'inbound',   1),
   ('inbound_putaway',     'Putaway',      '/inbound/putaway',     'inbound',   2),
   ('outbound_picking',    'Picking',      '/outbound/picking',    'outbound',  1),
@@ -61,7 +58,7 @@ ON CONFLICT (code) DO NOTHING;
 -- =============================================================
 INSERT INTO role (code, name, description) VALUES
   ('ADMIN',          'Administrator',        'Akses penuh seluruh menu, termasuk kelola user'),
-  ('STAFF',          'Staff',                'Pengguna biasa: Sample Items tanpa hak hapus; tanpa akses Master Data & Administration'),
+  ('STAFF',          'Staff',                'Pengguna biasa: operasi & lihat stok tanpa hak hapus; tanpa akses Master Data & Administration'),
   ('SUPERVISOR',     'Supervisor',           'Jalankan & pantau operasi; Master Data lihat saja'),
   ('OPERATOR',       'Operator',             'Pengguna handheld: eksekusi operasi; tanpa akses Master Data'),
   ('INV_CONTROLLER', 'Inventory Controller', 'Kelola master data & penyesuaian stok'),
@@ -70,19 +67,11 @@ ON CONFLICT (code) DO NOTHING;
 
 -- =============================================================
 -- 4. MATRIKS RBAC (role_menu_access)
--- Dua lapis:
---   (a) OVERRIDE per-submenu — di-insert DULU sehingga menang; baris all-false = deny eksplisit.
---   (b) GRANT per-modul — di-expand ke menu induk + semua submenu yang belum punya baris.
--- deny-by-default: tanpa baris = tanpa akses (STAFF tak punya baris admin_* → tak bisa buka Users).
+-- GRANT per-modul: di-expand ke menu induk + semua submenu yang belum punya baris.
+-- deny-by-default: tanpa baris = tanpa akses (STAFF tak punya baris admin → tak bisa buka Users).
 -- =============================================================
-WITH override_matrix(menu_code, role_code, v, c, e, d) AS (
+WITH module_matrix(module_code, role_code, v, c, e, d) AS (
   VALUES
-    -- STAFF: lihat/tambah/ubah, TANPA hapus
-    ('sample_items', 'STAFF', true, true, true, false)
-),
-module_matrix(module_code, role_code, v, c, e, d) AS (
-  VALUES
-    ('sample', 'ADMIN',          true, true,  true,  true),
     ('inbound', 'ADMIN',         true, true,  true,  true),
     ('inbound', 'SUPERVISOR',    true, true,  true,  true),
     ('inbound', 'OPERATOR',      true, true,  true,  false),
@@ -100,6 +89,11 @@ module_matrix(module_code, role_code, v, c, e, d) AS (
     ('inventory', 'OPERATOR',    true, false, false, false),
     ('inventory', 'INV_CONTROLLER', true, true, true, true),
     ('inventory', 'AUDITOR',     true, false, false, false),
+    -- STAFF = hak yang sama dengan OPERATOR
+    ('inbound', 'STAFF',         true, true,  true,  false),
+    ('outbound', 'STAFF',        true, true,  true,  false),
+    ('internal', 'STAFF',        true, true,  true,  false),
+    ('inventory', 'STAFF',       true, false, false, false),
     -- Master Data (= wms-template): kelola oleh Admin & Inventory Controller; Supervisor & Auditor lihat saja;
     -- Operator & Staff tanpa baris → tanpa akses (deny-by-default).
     ('master', 'ADMIN',          true, true,  true,  true),
@@ -107,15 +101,6 @@ module_matrix(module_code, role_code, v, c, e, d) AS (
     ('master', 'SUPERVISOR',     true, false, false, false),
     ('master', 'AUDITOR',        true, false, false, false),
     ('admin',  'ADMIN',          true, true,  true,  true)
-),
-ins_override AS (
-  INSERT INTO role_menu_access (role_id, menu_id, can_view, can_create, can_edit, can_delete)
-  SELECT r.id, m.id, o.v, o.c, o.e, o.d
-  FROM override_matrix o
-  JOIN role r ON r.code = o.role_code
-  JOIN menu m ON m.code = o.menu_code
-  ON CONFLICT (role_id, menu_id) DO NOTHING
-  RETURNING role_id, menu_id
 ),
 menu_module AS (
   SELECT m.id AS menu_id, m.code AS menu_code, COALESCE(p.code, m.code) AS module_code
@@ -127,10 +112,6 @@ SELECT r.id, mm.menu_id, g.v, g.c, g.e, g.d
 FROM module_matrix g
 JOIN role r         ON r.code = g.role_code
 JOIN menu_module mm ON mm.module_code = g.module_code
-WHERE NOT EXISTS (                         -- override menang (CTE data-modifying tak terlihat oleh SELECT lain)
-  SELECT 1 FROM override_matrix o
-  WHERE o.menu_code = mm.menu_code AND o.role_code = g.role_code
-)
 ON CONFLICT (role_id, menu_id) DO NOTHING;
 
 -- =============================================================

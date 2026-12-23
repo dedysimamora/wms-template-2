@@ -45,9 +45,7 @@ export function fromOdooTypeRatio(
   // Ratio Odoo untuk bigger/smaller wajib ≥ 1 (sama seperti UI Odoo).
   // Nilai < 1 (mis. 0,001) akan terbalik saat dibaca ulang → tolak eksplisit.
   if (!(ratio >= 1))
-    throw new Error(
-      'Ratio harus ≥ 1. Contoh: ml → tipe Lebih kecil, ratio 1000 (bukan 0,001)',
-    );
+    throw new Error('Ratio harus ≥ 1. Contoh: ml → tipe Lebih kecil, ratio 1000 (bukan 0,001)');
   if (uomType === 'bigger') return { ratio_to_ref: ratio, is_reference: false };
   return { ratio_to_ref: 1 / ratio, is_reference: false };
 }

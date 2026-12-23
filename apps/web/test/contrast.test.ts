@@ -40,6 +40,12 @@ const PAIRS: Array<[fg: string, bg: string]> = [
   ['--status-neutral-fg', '--status-neutral-bg'],
 ];
 
+/** Batas kontrol (input, select) terhadap latar di sekitarnya: WCAG 1.4.11, ≥ 3:1. */
+const CONTROL_BORDERS: Array<[border: string, bg: string]> = [
+  ['--border-input', '--surface-1'],
+  ['--border-input', '--surface-2'],
+];
+
 const brands = readdirSync(path.join(webDir, 'brands'));
 describe.each(brands)('brand %s', (brand) => {
   const tokens = block(
@@ -54,6 +60,10 @@ describe.each(brands)('brand %s', (brand) => {
   };
   for (const [mode, vars] of Object.entries(modes)) {
     const min = mode === 'hc' ? 7 : 4.5;
+    it.each(CONTROL_BORDERS)(`${mode}: garis %s di atas %s ≥ 3:1`, (line, bg) => {
+      const ratio = wcagContrast(parse(resolve(vars, line))!, parse(resolve(vars, bg))!);
+      expect(ratio, `${line}/${bg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+    });
     it.each(PAIRS)(`${mode}: %s di atas %s ≥ ${min}:1`, (fg, bg) => {
       const ratio = wcagContrast(parse(resolve(vars, fg))!, parse(resolve(vars, bg))!);
       expect(ratio, `${fg}/${bg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(min);

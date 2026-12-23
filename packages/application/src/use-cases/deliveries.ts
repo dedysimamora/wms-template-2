@@ -13,6 +13,8 @@ import type {
 } from '@wms/contracts';
 import type { UnitOfWork } from '../ports';
 import { authorize } from './authorize';
+import { huAtDest, planHus } from './hu-identity';
+import { ledgerUomId } from './ledger-uom';
 
 const MENU_PICKING = 'outbound_picking';
 const MENU_DELIVERIES = 'outbound_deliveries';
@@ -26,12 +28,20 @@ function utcYear(d: Date): number {
 
 function assertDraft(status: string) {
   if (status !== 'DRAFT')
-    throw new DomainError('BUSINESS_RULE', 'INVALID_TRANSITION', 'Hanya delivery DRAFT yang bisa diubah');
+    throw new DomainError(
+      'BUSINESS_RULE',
+      'INVALID_TRANSITION',
+      'Hanya delivery DRAFT yang bisa diubah',
+    );
 }
 
 function assertNotTrace(productTrace: string) {
   if (productTrace !== 'NONE')
-    throw new DomainError('BUSINESS_RULE', 'NOT_SUPPORTED', 'Traceability produk belum didukung di slice ini');
+    throw new DomainError(
+      'BUSINESS_RULE',
+      'NOT_SUPPORTED',
+      'Traceability produk belum didukung di slice ini',
+    );
 }
 
 async function loadDelivery(r: Parameters<Parameters<UnitOfWork['run']>[0]>[0], id: string) {
@@ -53,7 +63,11 @@ async function qtyBaseForLine(
   if (!productUom || !lineUom || !lineUom.is_active)
     throw new DomainError('NOT_FOUND', 'UOM_NOT_FOUND', 'Satuan tidak ditemukan');
   if (lineUom.category.id !== productUom.category.id)
-    throw new DomainError('BUSINESS_RULE', 'CATEGORY_MISMATCH', 'Satuan harus satu kategori dengan UOM produk');
+    throw new DomainError(
+      'BUSINESS_RULE',
+      'CATEGORY_MISMATCH',
+      'Satuan harus satu kategori dengan UOM produk',
+    );
   const base = convertUomQty(qty, Number(lineUom.ratio_to_ref), Number(productUom.ratio_to_ref));
   return { product, qtyBase: base, lineUom };
 }
@@ -175,7 +189,12 @@ export async function addDeliveryLine(
     if (!product) throw new DomainError('NOT_FOUND', undefined, 'Produk tidak ditemukan');
     assertNotTrace(product.traceability);
     const resolvedUomId = input.uom_id ?? product.uom.id;
-    const { qtyBase, lineUom } = await qtyBaseForLine(r, input.product_id, resolvedUomId, input.qty);
+    const { qtyBase, lineUom } = await qtyBaseForLine(
+      r,
+      input.product_id,
+      resolvedUomId,
+      input.qty,
+    );
     const lineId = await r.deliveries.insertLine({
       operationId: deliveryId,
       productId: input.product_id,
@@ -241,9 +260,17 @@ export async function allocateDeliveryLine(
     assertNotTrace(line.product.traceability);
     const loc = await r.locations.findById(input.location_id);
     if (!loc || !loc.is_usable || loc.type !== 'STOCK')
-      throw new DomainError('BUSINESS_RULE', 'INVALID_BIN', 'Bin harus tipe STOCK dan dapat dipakai');
+      throw new DomainError(
+        'BUSINESS_RULE',
+        'INVALID_BIN',
+        'Bin harus tipe STOCK dan dapat dipakai',
+      );
     if (loc.warehouse?.id !== delivery.warehouse.id)
-      throw new DomainError('BUSINESS_RULE', 'INVALID_BIN', 'Bin harus di gudang delivery yang sama');
+      throw new DomainError(
+        'BUSINESS_RULE',
+        'INVALID_BIN',
+        'Bin harus di gudang delivery yang sama',
+      );
     const available = await r.deliveries.availableQtyAt(line.product.id, input.location_id);
     if (available + 1e-9 < Number(line.qty_base))
       throw new DomainError(
@@ -271,13 +298,21 @@ export async function markDeliveryReady(uow: UnitOfWork, actor: string, id: stri
       throw new DomainError('NOT_FOUND', undefined, 'Delivery tidak ditemukan');
     const before = await loadDelivery(r, id);
     if (before.status !== 'DRAFT')
-      throw new DomainError('BUSINESS_RULE', 'INVALID_TRANSITION', 'Hanya delivery DRAFT yang bisa di-ready');
+      throw new DomainError(
+        'BUSINESS_RULE',
+        'INVALID_TRANSITION',
+        'Hanya delivery DRAFT yang bisa di-ready',
+      );
     if (before.lines.length === 0)
       throw new DomainError('BUSINESS_RULE', undefined, 'Delivery harus punya minimal satu baris');
     for (const line of before.lines) {
       assertNotTrace(line.product.traceability);
       if (!line.from_location)
-        throw new DomainError('BUSINESS_RULE', undefined, 'Semua baris harus punya bin sumber (allocate)');
+        throw new DomainError(
+          'BUSINESS_RULE',
+          undefined,
+          'Semua baris harus punya bin sumber (allocate)',
+        );
     }
     const now = new Date();
     await r.deliveries.markReady(id, now);
@@ -316,13 +351,15 @@ export async function confirmDelivery(uow: UnitOfWork, actor: string, id: string
     const virtId =
       (await r.deliveries.findSystemLocationId(VIRT_CUSTOMER_CODE)) ??
       (await r.deliveries.findOperationTypeByCode(OP_TYPE_CODE))?.default_dest_location_id;
-    if (!virtId) throw new DomainError('NOT_FOUND', undefined, 'Lokasi VIRT-CUSTOMER tidak ditemukan');
+    if (!virtId)
+      throw new DomainError('NOT_FOUND', undefined, 'Lokasi VIRT-CUSTOMER tidak ditemukan');
     for (const line of before.lines) {
       assertNotTrace(line.product.traceability);
       if (!line.from_location)
         throw new DomainError('BUSINESS_RULE', undefined, 'Semua baris harus punya bin sumber');
     }
     const now = new Date();
+    const taken = [];
     for (const line of before.lines) {
       const consumed = await r.deliveries.consumeAvailable({
         productId: line.product.id,
@@ -335,24 +372,26 @@ export async function confirmDelivery(uow: UnitOfWork, actor: string, id: string
           'INSUFFICIENT_STOCK',
           'Stok AVAILABLE tidak cukup saat konfirmasi',
         );
-      for (const part of consumed) {
-        await r.deliveries.insertStockMove({
-          operationId: id,
-          productId: line.product.id,
-          huId: part.huId,
-          fromLocationId: line.from_location!.id,
-          toLocationId: virtId,
-          fromStatus: 'AVAILABLE',
-          toStatus: 'AVAILABLE',
-          qty: part.qty,
-          uomId: line.uom.id,
-          userId: actor,
-          movedAt: now,
-        });
-        if (part.huId) await r.deliveries.markHuShipped(part.huId, virtId);
-      }
+      const uomId = await ledgerUomId(r, line.product.id);
+      taken.push(...consumed.map((part) => ({ ...part, line, uomId, destId: virtId })));
       await r.deliveries.setLineDone(line.id, line.qty_base);
     }
+    const plan = await planHus(taken, (huId) => r.deliveries.huHasStock(huId));
+    for (const part of taken)
+      await r.deliveries.insertStockMove({
+        operationId: id,
+        productId: part.line.product.id,
+        huId: huAtDest(plan, part),
+        fromLocationId: part.line.from_location!.id,
+        toLocationId: part.destId,
+        fromStatus: 'AVAILABLE',
+        toStatus: 'AVAILABLE',
+        qty: part.qty,
+        uomId: part.uomId,
+        userId: actor,
+        movedAt: now,
+      });
+    for (const huId of plan.whole.keys()) await r.deliveries.closeHu(huId, 'SHIPPED');
     await r.deliveries.markConfirmed(id, now);
     const after = (await r.deliveries.findById(id))!;
     await r.audit.log({

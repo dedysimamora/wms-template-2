@@ -7,17 +7,17 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover',
+        primary: 'bg-primary text-primary-foreground hover:bg-primary-hover',
         secondary:
-          'border border-border bg-surface-1 text-foreground shadow-xs hover:border-border-strong hover:bg-surface-2',
+          'border border-border bg-surface-1 text-foreground hover:border-border-strong hover:bg-surface-2',
         ghost: 'text-foreground hover:bg-surface-2',
-        destructive: 'bg-danger-fg text-surface-1 shadow-xs hover:opacity-90',
+        destructive: 'bg-danger-fg text-surface-1 hover:opacity-90',
       },
       size: {
-        sm: 'h-8 rounded-md px-3 text-sm',
-        md: 'h-10 min-h-(--touch-min) px-4 text-sm',
+        sm: 'h-(--control-h-sm) rounded-md px-3 text-sm',
+        md: 'h-(--control-h) px-4 text-sm',
         /** Tombol ikon persegi; WAJIB aria-label. */
-        icon: 'size-9 rounded-md [&_svg]:size-4',
+        icon: 'size-(--control-icon) rounded-md [&_svg]:size-4',
         hh: 'h-16 min-h-(--hh-touch-min) w-full px-6 text-lg font-semibold',
       },
     },

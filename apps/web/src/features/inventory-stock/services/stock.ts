@@ -10,5 +10,4 @@ export const stockKeys = {
   list: (q: Partial<StockListQuery>) => ['inventory-stock', 'list', q] as const,
 };
 
-export const fetchStock = (q: Partial<StockListQuery>) =>
-  api<StockQuantDto[]>(`${PATH}?${qs(q)}`);
+export const fetchStock = (q: Partial<StockListQuery>) => api<StockQuantDto[]>(`${PATH}?${qs(q)}`);

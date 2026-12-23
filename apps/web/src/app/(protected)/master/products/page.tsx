@@ -1,8 +1,9 @@
 import { can } from '@wms/domain';
 import { ProductsFeature } from '@/features/master-products';
 import { requirePageAccess } from '@/server/guards';
+import { pageTitle } from '@/server/page-title';
 
-export const metadata = { title: 'Produk' };
+export const generateMetadata = pageTitle('master_products');
 
 /**
  * Master Data → Products (menu `master_products`) — daftar produk + tambah produk baru.

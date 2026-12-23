@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, sql } from 'drizzle-orm';
 import { schema } from '@wms/db';
 import type {
   TransferDto,
@@ -9,17 +9,11 @@ import type {
 import type { TransferRepository } from '@wms/application';
 import type { Tx } from './tx';
 import { nextDocSeq } from './doc-counter';
+import { closeHu, huHasStock } from './handling-unit';
 import { rows as sqlRows } from './sql';
 
-const {
-  operation,
-  operationLine,
-  operationType,
-  warehouse,
-  handlingUnit,
-  stockMove,
-  quant,
-} = schema;
+const { operation, operationLine, operationType, warehouse, handlingUnit, stockMove, quant } =
+  schema;
 
 const OP_TRF = 'INT_TRANSFER';
 const NIL_UUID = '00000000-0000-0000-0000-000000000000';
@@ -107,9 +101,7 @@ async function loadLines(tx: Tx, operationIds: string[]): Promise<Map<string, Tr
       qty_base: r.qty_base,
       uom: { id: r.uom_id, code: r.uom_code, name: r.uom_name },
       hu: r.hu_id ? { id: r.hu_id, code: r.hu_code!, status: r.hu_status! } : null,
-      from_location: r.from_loc_id
-        ? { id: r.from_loc_id, code: r.from_loc_code! }
-        : null,
+      from_location: r.from_loc_id ? { id: r.from_loc_id, code: r.from_loc_code! } : null,
       to_location: r.to_loc_id ? { id: r.to_loc_id, code: r.to_loc_code! } : null,
       status: r.line_status,
     };
@@ -184,7 +176,7 @@ export class DrizzleTransferRepository implements TransferRepository {
       .innerJoin(warehouse, eq(warehouse.id, operation.warehouseId))
       .innerJoin(operationType, eq(operationType.id, operation.operationTypeId))
       .where(where)
-      .orderBy(desc(operation.createdAt))
+      .orderBy(desc(operation.createdAt), asc(operation.id))
       .limit(per)
       .offset((page - 1) * per);
     const linesByOp = await loadLines(
@@ -223,11 +215,14 @@ export class DrizzleTransferRepository implements TransferRepository {
 
   async lock(id: string) {
     const typeId = await this.typeId();
-    const locked = await sqlRows<{ id: string }>(this.tx, sql`
+    const locked = await sqlRows<{ id: string }>(
+      this.tx,
+      sql`
       SELECT id FROM operation
       WHERE id = ${id} AND operation_type_id = ${typeId}
       FOR UPDATE
-    `);
+    `,
+    );
     return locked.length > 0;
   }
 
@@ -424,6 +419,14 @@ export class DrizzleTransferRepository implements TransferRepository {
       )
       DO UPDATE SET qty = quant.qty + EXCLUDED.qty
     `);
+  }
+
+  huHasStock(huId: string) {
+    return huHasStock(this.tx, huId);
+  }
+
+  closeHu(huId: string, status: 'SHIPPED' | 'EMPTY') {
+    return closeHu(this.tx, huId, status);
   }
 
   async moveHu(huId: string, locationId: string) {

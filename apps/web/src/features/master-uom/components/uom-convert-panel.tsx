@@ -1,11 +1,12 @@
 'use client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { parseDecimal } from '@/lib/number';
+import { Field } from '@/features/shared/panel';
 import { errorText } from '@/services/http';
 import { convertUomApi, fetchUomList, uomKeys } from '../services/uom';
 
@@ -24,19 +25,21 @@ export function UomConvertPanel({ categoryId }: { categoryId?: string }) {
   });
   const rows = list.data?.data ?? [];
   const [qty, setQty] = useState('1');
-  const [from, setFrom] = useState('');
+  const [pickedFrom, setPickedFrom] = useState('');
   const [to, setTo] = useState('');
   const [result, setResult] = useState<string | null>(null);
 
-  useEffect(() => {
-    setFrom('');
+  // Ganti kategori → kosongkan pilihan satuan (qty tetap). Disetel saat render, bukan di effect.
+  const [prevCategoryId, setPrevCategoryId] = useState(categoryId);
+  if (prevCategoryId !== categoryId) {
+    setPrevCategoryId(categoryId);
+    setPickedFrom('');
     setTo('');
     setResult(null);
-  }, [categoryId]);
+  }
 
-  useEffect(() => {
-    if (!from && rows.length) setFrom(rows[0]!.id);
-  }, [from, rows]);
+  // Belum memilih satuan asal → pakai baris pertama.
+  const from = pickedFrom || (rows[0]?.id ?? '');
 
   const run = useMutation({
     mutationFn: () => {
@@ -64,52 +67,58 @@ export function UomConvertPanel({ categoryId }: { categoryId?: string }) {
   const toOptions = rows.filter((u) => !fromUom || u.category.id === fromUom.category.id);
 
   return (
-    <div className="border-border bg-card space-y-3 rounded-xl border p-4">
+    <div className="space-y-4 border-t border-border-strong pt-5">
       <div>
-        <h2 className="text-sm font-semibold">{t('uom.convertTitle')}</h2>
-        <p className="text-muted-foreground text-xs">{t('uom.convertHint')}</p>
+        <h2 className="text-base font-semibold tracking-tight">{t('uom.convertTitle')}</h2>
+        <p className="text-muted-foreground text-sm">{t('uom.convertHint')}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-4">
-        <Input
-          type="text"
-          inputMode="decimal"
-          value={qty}
-          onChange={(e) => setQty(e.target.value)}
-          aria-label={t('uom.qty')}
-          placeholder="1 atau 0,5"
-        />
-        <Select
-          value={from}
-          onChange={(e) => {
-            setFrom(e.target.value);
-            setTo('');
-            setResult(null);
-          }}
-        >
-          <option value="">{t('uom.from')}</option>
-          {rows.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </Select>
-        <Select value={to} onChange={(e) => setTo(e.target.value)}>
-          <option value="">{t('uom.to')}</option>
-          {toOptions.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </Select>
-        <Button
-          type="button"
-          disabled={!from || !to || run.isPending}
-          loading={run.isPending}
-          onClick={() => run.mutate()}
-        >
+      <form
+        className="grid items-end gap-3 sm:grid-cols-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run.mutate();
+        }}
+      >
+        <Field id="conv-qty" label={t('uom.qty')}>
+          <Input
+            id="conv-qty"
+            type="text"
+            inputMode="decimal"
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+          />
+        </Field>
+        <Field id="conv-from" label={t('uom.from')}>
+          <Select
+            id="conv-from"
+            value={from}
+            onChange={(e) => {
+              setPickedFrom(e.target.value);
+              setTo('');
+              setResult(null);
+            }}
+          >
+            {rows.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id="conv-to" label={t('uom.to')}>
+          <Select id="conv-to" value={to} onChange={(e) => setTo(e.target.value)}>
+            <option value="">{t('uom.chooseUnit')}</option>
+            {toOptions.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Button type="submit" variant="secondary" disabled={!from || !to} loading={run.isPending}>
           {t('uom.convert')}
         </Button>
-      </div>
+      </form>
       {result && <p className="font-mono text-sm">{result}</p>}
     </div>
   );

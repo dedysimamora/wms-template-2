@@ -10,11 +10,8 @@ import type {
   ProductCreate,
   ProductDto,
   ProductListQuery,
+  ProductOptionDto,
   RoleDto,
-  SampleItemCreate,
-  SampleItemDto,
-  SampleItemListQuery,
-  SampleItemUpdate,
   LocationCreate,
   LocationDto,
   LocationListQuery,
@@ -38,7 +35,6 @@ import type {
   UserDto,
   UserListQuery,
   UserStatus,
-  ReceiptCreate,
   ReceiptDto,
   ReceiptListQuery,
   ReceiptUpdate,
@@ -155,18 +151,6 @@ export interface UserAdminRepository {
   rolesExist(ids: string[]): Promise<boolean>;
 }
 
-// ── CONTOH CRUD NETRAL ───────────────────────────────────────────────────────
-export interface SampleItemRepository {
-  list(q: SampleItemListQuery): Promise<{ rows: SampleItemDto[]; total: number }>;
-  findById(id: string): Promise<SampleItemDto | null>;
-  codeExists(code: string): Promise<boolean>;
-  insert(p: SampleItemCreate, createdBy: string): Promise<string>;
-  update(id: string, p: SampleItemUpdate): Promise<void>;
-  /** Kunci baris (FOR UPDATE) sebelum ubah/hapus agar aksi paralel terserialisasi. */
-  lock(id: string): Promise<boolean>;
-  delete(id: string): Promise<void>;
-}
-
 // ── Master Data: Products ────────────────────────────────────────────────────
 export type ProductInsert = Omit<ProductCreate, 'uom_code'> & {
   uomId: string;
@@ -176,6 +160,8 @@ export type ProductInsert = Omit<ProductCreate, 'uom_code'> & {
 export interface ProductRepository {
   list(q: ProductListQuery): Promise<{ rows: ProductDto[]; total: number }>;
   findById(id: string): Promise<ProductDto | null>;
+  /** Produk yang barcode-nya, atau Product ID-nya (huruf besar/kecil bebas), persis sama; barcode didahulukan. */
+  findOptionByCode(code: string): Promise<ProductOptionDto | null>;
   /** id UOM aktif berdasarkan kode (PCS, KG, ...) — null bila tidak ada / nonaktif. */
   uomIdByCode(code: string): Promise<string | null>;
   barcodeExists(barcode: string): Promise<boolean>;
@@ -254,9 +240,12 @@ export interface ReceiptRepository {
   findById(id: string): Promise<ReceiptDto | null>;
   lock(id: string): Promise<boolean>;
   findPartnerById(id: string): Promise<{ id: string; code: string; name: string } | null>;
-  findOperationTypeByCode(
-    code: string,
-  ): Promise<{ id: string; code: string; name: string; default_src_location_id: string | null } | null>;
+  findOperationTypeByCode(code: string): Promise<{
+    id: string;
+    code: string;
+    name: string;
+    default_src_location_id: string | null;
+  } | null>;
   findSystemLocationId(code: string): Promise<string | null>;
   nextDocSeq(scope: string, year: number): Promise<number>;
   insertReceipt(p: {
@@ -358,7 +347,10 @@ export interface DeliveryRepository {
     locationId: string;
     qty: string;
   }): Promise<Array<{ huId: string | null; qty: string }> | null>;
-  markHuShipped(huId: string, locationId: string): Promise<void>;
+  /** Apakah LPN masih berisi stok, di bin dan status mana pun. */
+  huHasStock(huId: string): Promise<boolean>;
+  /** LPN terkirim utuh (SHIPPED) atau habis (EMPTY); lokasinya dikosongkan. */
+  closeHu(huId: string, status: 'SHIPPED' | 'EMPTY'): Promise<void>;
   insertStockMove(p: {
     operationId: string;
     productId: string;
@@ -379,9 +371,7 @@ export interface TransferRepository {
   list(q: TransferListQuery): Promise<{ rows: TransferDto[]; total: number }>;
   findById(id: string): Promise<TransferDto | null>;
   lock(id: string): Promise<boolean>;
-  findOperationTypeByCode(
-    code: string,
-  ): Promise<{ id: string; code: string; name: string } | null>;
+  findOperationTypeByCode(code: string): Promise<{ id: string; code: string; name: string } | null>;
   nextDocSeq(scope: string, year: number): Promise<number>;
   insertTransfer(p: {
     operationTypeId: string;
@@ -416,6 +406,11 @@ export interface TransferRepository {
     huId: string | null;
     qty: string;
   }): Promise<void>;
+  /** Apakah LPN masih berisi stok, di bin dan status mana pun. */
+  huHasStock(huId: string): Promise<boolean>;
+  /** LPN terkirim utuh (SHIPPED) atau habis (EMPTY); lokasinya dikosongkan. */
+  closeHu(huId: string, status: 'SHIPPED' | 'EMPTY'): Promise<void>;
+  /** LPN utuh pindah bin. */
   moveHu(huId: string, locationId: string): Promise<void>;
   insertStockMove(p: {
     operationId: string;
@@ -445,7 +440,6 @@ export type Repos = {
   refreshTokens: RefreshTokenRepository;
   audit: AuditRepository;
   userAdmin: UserAdminRepository;
-  sampleItems: SampleItemRepository;
   products: ProductRepository;
   uom: UomRepository;
   sites: SiteRepository;

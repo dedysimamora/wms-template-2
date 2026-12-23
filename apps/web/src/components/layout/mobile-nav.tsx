@@ -53,7 +53,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
       {open && (
         <div className="fixed inset-0 z-(--z-dialog) md:hidden">
           <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/40"
             aria-hidden
             onClick={() => setOpen(false)}
           />
@@ -62,7 +62,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
             role="dialog"
             aria-modal="true"
             aria-label={t('menu')}
-            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-background shadow-popover"
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-border bg-background shadow-popover"
             onClick={closeOnLink}
           >
             <SidebarBrand>

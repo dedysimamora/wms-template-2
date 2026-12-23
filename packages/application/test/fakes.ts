@@ -16,7 +16,6 @@ import type {
   ProductDto,
   ReceiptDto,
   PutawayReceiptDto,
-  SampleItemDto,
   SiteDto,
   TransferDto,
   UomCategoryDto,
@@ -76,7 +75,6 @@ export type World = {
   settings: Record<string, { value: string | null; dataType: string }>;
   refresh: Array<RefreshTokenRecord & { hash: string }>;
   audit: AuditEntry[];
-  items: SampleItemDto[];
   products: ProductDto[];
   uomCategories: UomCategoryDto[];
   uoms: UomDto[];
@@ -101,6 +99,14 @@ export type World = {
     huId: string | null;
     qty: string;
   }>;
+  /** Ledger: yang perlu diperiksa tes saja. */
+  moves: Array<{
+    huId: string | null;
+    fromLocationId: string;
+    toLocationId: string;
+    qty: string;
+    uomId: string;
+  }>;
   operationTypeRcv: { id: string; code: string; name: string; default_src_location_id: string };
   operationTypeOut: {
     id: string;
@@ -124,7 +130,7 @@ const user = (id: string, username: string, passwordHash: string, mcp: boolean):
   lockedUntil: null,
 });
 
-/** Dunia awal = cermin seed: admin (ADMIN), staff (STAFF, tanpa hak hapus & tanpa master), auditor (lihat master). */
+/** Dunia awal = cermin seed: admin (ADMIN), staff (STAFF, operasi tanpa hapus & tanpa master), auditor (lihat master). */
 export function world(): World {
   return {
     users: [
@@ -135,7 +141,6 @@ export function world(): World {
     roles: { u1: ['ADMIN'], u2: ['STAFF'], u3: ['AUDITOR'] },
     access: {
       u1: [
-        { menuCode: 'sample_items', ...flags(true, true, true, true) },
         { menuCode: 'admin_users', ...flags(true, true, true, true) },
         { menuCode: 'master_products', ...flags(true, true, true, true) },
         { menuCode: 'master_uom', ...flags(true, true, true, true) },
@@ -148,7 +153,14 @@ export function world(): World {
         { menuCode: 'internal_transfers', ...flags(true, true, true, true) },
         { menuCode: 'inventory_stock', ...flags(true, true, true, true) },
       ],
-      u2: [{ menuCode: 'sample_items', ...flags(true, true, true, false) }],
+      u2: [
+        { menuCode: 'inbound_receipts', ...flags(true, true, true, false) },
+        { menuCode: 'inbound_putaway', ...flags(true, true, true, false) },
+        { menuCode: 'outbound_picking', ...flags(true, true, true, false) },
+        { menuCode: 'outbound_deliveries', ...flags(true, true, true, false) },
+        { menuCode: 'internal_transfers', ...flags(true, true, true, false) },
+        { menuCode: 'inventory_stock', ...flags(true, false, false, false) },
+      ],
       u3: [
         { menuCode: 'master_products', ...flags(true, false, false, false) },
         { menuCode: 'master_uom', ...flags(true, false, false, false) },
@@ -160,12 +172,10 @@ export function world(): World {
     settings: {
       login_max_failed_attempts: { value: '3', dataType: 'integer' },
       lockout_minutes: { value: '15', dataType: 'integer' },
-      enable_sample_items: { value: 'true', dataType: 'boolean' },
       enable_multi_site: { value: 'true', dataType: 'boolean' },
     },
     refresh: [],
     audit: [],
-    items: [],
     products: [],
     uomCategories: [
       {
@@ -306,6 +316,7 @@ export function world(): World {
     docSeq: {},
     hus: [],
     quants: [],
+    moves: [],
     operationTypeRcv: {
       id: 'optype-rcv',
       code: 'RCV_SUPPLIER',
@@ -410,37 +421,6 @@ export function uow(w: World): UnitOfWork {
     userAdmin: new Proxy({} as Repos['userAdmin'], {
       get: () => () => Promise.reject(new Error('userAdmin tidak di-fake')),
     }),
-    sampleItems: {
-      list: async (q) => {
-        const rows = w.items.filter((i) => !q.status || i.status === q.status);
-        return { rows, total: rows.length };
-      },
-      findById: async (id) => w.items.find((i) => i.id === id) ?? null,
-      codeExists: async (code) => w.items.some((i) => i.code === code),
-      insert: async (p, by) => {
-        const id = `i${w.items.length + 1}`;
-        const now = new Date().toISOString();
-        w.items.push({
-          id,
-          code: p.code,
-          name: p.name,
-          description: p.description ?? null,
-          status: 'ACTIVE',
-          created_by: { id: by, username: by },
-          created_at: now,
-          updated_at: now,
-        });
-        return id;
-      },
-      update: async (id, p) => {
-        const i = w.items.find((x) => x.id === id)!;
-        Object.assign(i, p);
-      },
-      lock: async (id) => w.items.some((i) => i.id === id),
-      delete: async (id) => {
-        w.items = w.items.filter((i) => i.id !== id);
-      },
-    },
     products: {
       list: async (q) => {
         const rows = w.products.filter(
@@ -451,6 +431,12 @@ export function uow(w: World): UnitOfWork {
         return { rows, total: rows.length };
       },
       findById: async (id) => w.products.find((p) => p.id === id) ?? null,
+      findOptionByCode: async (code) => {
+        const p =
+          w.products.find((x) => x.barcode === code) ??
+          w.products.find((x) => x.code === code.toUpperCase());
+        return p ? { id: p.id, code: p.code, name: p.name } : null;
+      },
       uomIdByCode: async (code) => UOMS[code]?.id ?? null,
       barcodeExists: async (b) => w.products.some((p) => p.barcode === b),
       insert: async (p, by) => {
@@ -838,13 +824,14 @@ export function uow(w: World): UnitOfWork {
       },
       addQuantAvailable: async (p) => {
         const ex = w.quants.find(
-          (q) =>
-            q.productId === p.productId && q.locationId === p.locationId && q.huId === p.huId,
+          (q) => q.productId === p.productId && q.locationId === p.locationId && q.huId === p.huId,
         );
         if (ex) ex.qty = String(Number(ex.qty) + Number(p.qty));
         else w.quants.push({ ...p });
       },
-      insertStockMove: async () => {},
+      insertStockMove: async ({ huId, fromLocationId, toLocationId, qty, uomId }) => {
+        w.moves.push({ huId, fromLocationId, toLocationId, qty, uomId });
+      },
     },
     deliveries: {
       list: async (q) => {
@@ -985,12 +972,15 @@ export function uow(w: World): UnitOfWork {
         }
         return parts;
       },
-      markHuShipped: async (huId, locationId) => {
+      huHasStock: async (huId) => w.quants.some((q) => q.huId === huId),
+      closeHu: async (huId, status) => {
         const hu = w.hus.find((h) => h.id === huId)!;
-        hu.status = 'SHIPPED';
-        hu.locationId = locationId;
+        hu.status = status;
+        hu.locationId = null;
       },
-      insertStockMove: async () => {},
+      insertStockMove: async ({ huId, fromLocationId, toLocationId, qty, uomId }) => {
+        w.moves.push({ huId, fromLocationId, toLocationId, qty, uomId });
+      },
     },
     transfers: {
       list: async (q) => {
@@ -1107,20 +1097,25 @@ export function uow(w: World): UnitOfWork {
       },
       addQuantAvailable: async (p) => {
         const ex = w.quants.find(
-          (q) =>
-            q.productId === p.productId &&
-            q.locationId === p.locationId &&
-            q.huId === p.huId,
+          (q) => q.productId === p.productId && q.locationId === p.locationId && q.huId === p.huId,
         );
         if (ex) ex.qty = String(Number(ex.qty) + Number(p.qty));
         else w.quants.push({ ...p });
+      },
+      huHasStock: async (huId) => w.quants.some((q) => q.huId === huId),
+      closeHu: async (huId, status) => {
+        const hu = w.hus.find((h) => h.id === huId)!;
+        hu.status = status;
+        hu.locationId = null;
       },
       moveHu: async (huId, locationId) => {
         const hu = w.hus.find((h) => h.id === huId)!;
         hu.locationId = locationId;
         hu.status = 'INTACT';
       },
-      insertStockMove: async () => {},
+      insertStockMove: async ({ huId, fromLocationId, toLocationId, qty, uomId }) => {
+        w.moves.push({ huId, fromLocationId, toLocationId, qty, uomId });
+      },
     },
     stock: {
       list: async (q) => {
@@ -1156,8 +1151,7 @@ export function uow(w: World): UnitOfWork {
             uom: p.uom,
           };
         });
-        if (q.warehouse_id)
-          rows = rows.filter((r) => r.location.warehouse?.id === q.warehouse_id);
+        if (q.warehouse_id) rows = rows.filter((r) => r.location.warehouse?.id === q.warehouse_id);
         if (q.location_id) rows = rows.filter((r) => r.location.id === q.location_id);
         if (q.product_id) rows = rows.filter((r) => r.product.id === q.product_id);
         if (q.status) rows = rows.filter((r) => r.status === q.status);

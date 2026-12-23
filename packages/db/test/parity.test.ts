@@ -33,7 +33,7 @@ describe('migrasi forward-only', () => {
       const sql = read(`${tag}.sql`).trimEnd();
       expect(sql, tag).toMatch(
         new RegExp(
-          `INSERT INTO schema_migration\\(version, description\\) VALUES \\('${tag.slice(0, 4)}',.*\\);$`,
+          `INSERT INTO schema_migration\\(version, description\\)\\s+VALUES \\('${tag.slice(0, 4)}',.*\\);$`,
         ),
       );
     }

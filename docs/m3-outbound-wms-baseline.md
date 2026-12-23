@@ -1,5 +1,7 @@
 # M3 Outbound — Desain Implementasi · WMS Baseline
 
+> **ARSIP — repo lama `wms-template`.** Status "selesai", perintah, skrip, dan path di dokumen ini umumnya tidak berlaku di repo ini. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md).
+
 **Bagaimana milestone M3 (SO ingest, pick list + reserve FEFO, picking, delivery, scrap/issue + approval, handheld picking) direalisasikan di kode · pelengkap test-delivery §12**
 
 Versi: 1.0 · 12 Oktober 2026 (rancangan 0.1 → dikonfirmasi 0.2 → diimplementasi 1.0 pada hari yang sama)

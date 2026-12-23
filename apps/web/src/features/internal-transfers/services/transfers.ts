@@ -21,8 +21,7 @@ export const transferKeys = {
 export const fetchTransfers = (q: Partial<TransferListQuery>) =>
   api<TransferDto[]>(`${PATH}?${qs(q)}`);
 
-export const fetchTransfer = (id: string) =>
-  api<TransferDto>(`${PATH}/${id}`).then((r) => r.data);
+export const fetchTransfer = (id: string) => api<TransferDto>(`${PATH}/${id}`).then((r) => r.data);
 
 export const createTransferApi = (p: TransferCreate) =>
   api<TransferDto>(PATH, { method: 'POST', json: p }).then((r) => r.data);

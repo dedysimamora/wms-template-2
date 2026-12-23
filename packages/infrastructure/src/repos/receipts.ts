@@ -171,7 +171,7 @@ export class DrizzleReceiptRepository implements ReceiptRepository {
       .innerJoin(operationType, eq(operationType.id, operation.operationTypeId))
       .leftJoin(partner, eq(partner.id, operation.partnerId))
       .where(where)
-      .orderBy(desc(operation.createdAt))
+      .orderBy(desc(operation.createdAt), asc(operation.id))
       .limit(per)
       .offset((page - 1) * per);
     const linesByOp = await loadLines(
@@ -210,7 +210,7 @@ export class DrizzleReceiptRepository implements ReceiptRepository {
       .from(operation)
       .innerJoin(warehouse, eq(warehouse.id, operation.warehouseId))
       .where(where)
-      .orderBy(asc(operation.submittedAt))
+      .orderBy(asc(operation.submittedAt), asc(operation.id))
       .limit(per)
       .offset((page - 1) * per);
     const linesByOp = await loadLines(
@@ -263,11 +263,14 @@ export class DrizzleReceiptRepository implements ReceiptRepository {
 
   async lock(id: string) {
     const typeId = await this.typeId();
-    const locked = await sqlRows<{ id: string }>(this.tx, sql`
+    const locked = await sqlRows<{ id: string }>(
+      this.tx,
+      sql`
       SELECT id FROM operation
       WHERE id = ${id} AND operation_type_id = ${typeId}
       FOR UPDATE
-    `);
+    `,
+    );
     return locked.length > 0;
   }
 
@@ -399,12 +402,7 @@ export class DrizzleReceiptRepository implements ReceiptRepository {
       .where(eq(operation.id, id));
   }
 
-  async insertHu(p: {
-    code: string;
-    huType: 'PALLET';
-    productId: string;
-    status: 'PENDING';
-  }) {
+  async insertHu(p: { code: string; huType: 'PALLET'; productId: string; status: 'PENDING' }) {
     const [r] = await this.tx
       .insert(handlingUnit)
       .values({
@@ -445,12 +443,7 @@ export class DrizzleReceiptRepository implements ReceiptRepository {
       .where(eq(handlingUnit.id, huId));
   }
 
-  async addQuantAvailable(p: {
-    productId: string;
-    locationId: string;
-    huId: string;
-    qty: string;
-  }) {
+  async addQuantAvailable(p: { productId: string; locationId: string; huId: string; qty: string }) {
     await this.tx.execute(sql`
       INSERT INTO quant (product_id, location_id, batch_id, hu_id, qty, status)
       VALUES (

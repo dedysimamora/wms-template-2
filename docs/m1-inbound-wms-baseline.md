@@ -1,5 +1,7 @@
 # M1 Inbound — Desain Implementasi · WMS Baseline
 
+> **ARSIP — repo lama `wms-template`.** Status "selesai", perintah, skrip, dan path di dokumen ini umumnya tidak berlaku di repo ini. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md).
+
 **Bagaimana milestone M1 (PO ingest, Receipt, Putaway, LPN, Stock on Hand, handheld receipt/putaway) direalisasikan di kode · pelengkap test-delivery §12**
 
 Versi: 1.0 · 25 September 2026

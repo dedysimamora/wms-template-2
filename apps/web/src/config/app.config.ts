@@ -5,7 +5,8 @@
  * Menambah halaman: tambah leaf('/modul/halaman') di sini + baris menu & RBAC di seed.sql
  * + teks `nav.<key>` di messages/*.json + page.tsx yang memanggil requirePageAccess('<key>').
  */
-export type NavIcon = 'box' | 'database' | 'shield';
+export type NavIcon =
+  'house' | 'arrow-down-to-line' | 'truck' | 'arrow-left-right' | 'boxes' | 'database' | 'shield';
 
 export type NavItem = {
   key: string;
@@ -20,34 +21,32 @@ const leaf = (route: string): NavItem => {
   return { key, href: route, titleKey: `nav.${key}` };
 };
 
+/** Beranda: cukup sesi dan bukan `menu.code`, jadi sengaja di luar NAV. */
+export const HOME: NavItem = { key: 'home', href: '/', icon: 'house', titleKey: 'nav.home' };
+
+/** Ikon tiap menu induk wajib berbeda (dijaga tes): ikon = penanda, bukan hiasan. */
 export const NAV: NavItem[] = [
   {
-    key: 'sample',
-    icon: 'box',
-    titleKey: 'nav.sample',
-    children: [leaf('/sample/items')],
-  },
-  {
     key: 'inbound',
-    icon: 'box',
+    icon: 'arrow-down-to-line',
     titleKey: 'nav.inbound',
     children: [leaf('/inbound/receipts'), leaf('/inbound/putaway')],
   },
   {
     key: 'outbound',
-    icon: 'box',
+    icon: 'truck',
     titleKey: 'nav.outbound',
     children: [leaf('/outbound/picking'), leaf('/outbound/deliveries')],
   },
   {
     key: 'internal',
-    icon: 'box',
+    icon: 'arrow-left-right',
     titleKey: 'nav.internal',
     children: [leaf('/internal/transfers')],
   },
   {
     key: 'inventory',
-    icon: 'box',
+    icon: 'boxes',
     titleKey: 'nav.inventory',
     children: [leaf('/inventory/stock')],
   },
@@ -71,4 +70,4 @@ export const NAV: NavItem[] = [
 ];
 
 /** Rute terlindung yang tak berpadanan menu (cukup sesi). */
-export const SESSION_ONLY_ROUTES = ['/change-password', '/forbidden'];
+export const SESSION_ONLY_ROUTES = ['/', '/change-password', '/forbidden'];

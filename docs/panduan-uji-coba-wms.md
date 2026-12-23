@@ -1,5 +1,7 @@
 # Panduan Uji Coba WMS — untuk Pemula
 
+> **ARSIP — repo lama `wms-template`.** Status "selesai", perintah, skrip, dan path di dokumen ini umumnya tidak berlaku di repo ini. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md).
+
 **Mencoba seluruh fitur WMS Baseline langkah demi langkah, sambil memahami apa yang terjadi di gudang. Termasuk berperan sebagai ERP dengan Postman dan menyimulasikan ERP yang menerima laporan dari WMS.**
 
 Versi: 1.1 · 17 Oktober 2026 (isian per field di master data & form desktop)

@@ -1,15 +1,17 @@
 'use client';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { USER_STATUSES, type RoleDto, type UserAction, type UserDto } from '@wms/contracts';
+import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { DataTable } from '@/components/blocks/data-table';
+import { useConfirm } from '@/components/blocks/confirm-dialog';
+import { DataTable, NarrowLine } from '@/components/blocks/data-table';
 import { CodeText, PageHeader } from '@/components/blocks/page-header';
 import { StatusBadge } from '@/components/blocks/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
-import { Field, FormPanel } from '@/features/shared/panel';
+import { Field, FormActions, FormPanel } from '@/features/shared/panel';
 import { formatDateTime } from '@/lib/format/date';
 import { qs } from '@/lib/qs';
 import { api, errorText } from '@/services/http';
@@ -40,7 +42,7 @@ function RolePicker({
         <label key={r.id} className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
-            className="size-4 accent-(--primary)"
+            className="size-4"
             checked={value.includes(r.id)}
             onChange={(e) =>
               onChange(e.target.checked ? [...value, r.id] : value.filter((x) => x !== r.id))
@@ -56,6 +58,7 @@ function RolePicker({
 /** Panel baris (klik username): role, reset password, aksi status & sesi. */
 function UserPanel({ u, roles, self }: { u: UserDto; roles: RoleDto[]; self: boolean }) {
   const t = useTranslations();
+  const ask = useConfirm();
   const qc = useQueryClient();
   const [roleIds, setRoleIds] = useState(u.roles.map((r) => r.id));
   const [password, setPassword] = useState('');
@@ -84,7 +87,18 @@ function UserPanel({ u, roles, self }: { u: UserDto; roles: RoleDto[]; self: boo
       size="sm"
       variant={variant}
       loading={act.isPending && act.variables?.action === action}
-      onClick={() => act.mutate({ action })}
+      onClick={async () => {
+        const ok =
+          action !== 'deactivate' ||
+          (await ask({
+            title: t('users.confirmDeactivate', { username: u.username }),
+            description: t('users.confirmDeactivateDesc'),
+            confirmLabel: t('users.action.deactivate'),
+            cancelLabel: t('app.cancel'),
+            variant: 'destructive',
+          }));
+        if (ok) act.mutate({ action });
+      }}
     >
       {t(`users.action.${action}`)}
     </Button>
@@ -198,12 +212,16 @@ export function UsersFeature({
         description={t('users.description')}
         actions={
           canCreate && !draft ? (
-            <Button onClick={() => setDraft(EMPTY)}>{t('users.new')}</Button>
+            <Button onClick={() => setDraft(EMPTY)}>
+              <Plus className="size-4" aria-hidden />
+              {t('users.new')}
+            </Button>
           ) : null
         }
       />
       {draft && (
         <FormPanel
+          title={t('users.new')}
           onSubmit={(e) => {
             e.preventDefault();
             create.mutate(draft);
@@ -213,6 +231,7 @@ export function UsersFeature({
             <Input
               id="u-name"
               className="font-mono"
+              autoFocus
               required
               autoComplete="off"
               value={draft.username}
@@ -254,14 +273,7 @@ export function UsersFeature({
               onChange={(role_ids) => setDraft({ ...draft, role_ids })}
             />
           </div>
-          <div className="flex items-end justify-end gap-2 md:col-span-4">
-            <Button type="button" variant="secondary" onClick={() => setDraft(null)}>
-              {t('app.cancel')}
-            </Button>
-            <Button type="submit" loading={create.isPending}>
-              {t('app.save')}
-            </Button>
-          </div>
+          <FormActions onCancel={() => setDraft(null)} pending={create.isPending} />
         </FormPanel>
       )}
       <div className="mb-3 flex flex-wrap gap-2">
@@ -320,25 +332,38 @@ export function UsersFeature({
           {
             key: 'u',
             header: t('users.username'),
-            cell: (r) =>
-              canEdit ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-expanded={open === r.id}
-                  onClick={() => setOpen(open === r.id ? null : r.id)}
-                >
+            cell: (r) => (
+              <>
+                {canEdit ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="-ml-3"
+                    aria-expanded={open === r.id}
+                    onClick={() => setOpen(open === r.id ? null : r.id)}
+                  >
+                    <CodeText>{r.username}</CodeText>
+                  </Button>
+                ) : (
                   <CodeText>{r.username}</CodeText>
-                </Button>
-              ) : (
-                <CodeText>{r.username}</CodeText>
-              ),
+                )}
+                <NarrowLine>
+                  {[r.full_name, ...r.roles.map((x) => x.name)].filter(Boolean).join(' · ')}
+                </NarrowLine>
+              </>
+            ),
           },
-          { key: 'n', header: t('users.fullName'), cell: (r) => r.full_name ?? '—' },
+          {
+            key: 'n',
+            header: t('users.fullName'),
+            cell: (r) => r.full_name ?? '—',
+            className: 'hidden @xl:table-cell',
+          },
           {
             key: 'r',
             header: t('users.roles'),
             cell: (r) => r.roles.map((x) => x.name).join(', ') || '—',
+            className: 'hidden @xl:table-cell',
           },
           {
             key: 's',
@@ -352,6 +377,8 @@ export function UsersFeature({
             key: 'l',
             header: t('users.lastLogin'),
             cell: (r) => formatDateTime(r.last_login_at),
+            // Di tabel sempit login terakhir dibaca di panel user.
+            className: 'hidden whitespace-nowrap @2xl:table-cell',
           },
         ]}
       />

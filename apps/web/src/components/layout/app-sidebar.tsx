@@ -1,5 +1,16 @@
 'use client';
-import { Box, ChevronRight, Circle, Database, Shield, type LucideIcon } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ArrowLeftRight,
+  Boxes,
+  ChevronRight,
+  Circle,
+  Database,
+  House,
+  Shield,
+  Truck,
+  type LucideIcon,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -10,7 +21,11 @@ import { cn } from '@/lib/cn';
 
 /** Ikon menu induk — tambah ikon lucide di sini saat menambah modul baru (lihat NavIcon). */
 const ICONS: Record<NavIcon, LucideIcon> = {
-  box: Box,
+  house: House,
+  'arrow-down-to-line': ArrowDownToLine,
+  truck: Truck,
+  'arrow-left-right': ArrowLeftRight,
+  boxes: Boxes,
   database: Database,
   shield: Shield,
 };
@@ -61,9 +76,9 @@ const subscribe = (l: () => void) => {
 };
 
 const itemBase =
-  'flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-[0.8125rem] transition-colors duration-(--duration-fast) hover:bg-surface-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const itemActive =
-  'bg-surface-1 font-medium text-foreground shadow-xs ring-1 ring-border hover:bg-surface-1';
+  'flex min-h-(--control-icon) items-center gap-2.5 rounded-lg px-2.5 text-[0.8125rem] transition-colors duration-(--duration-fast) hover:bg-surface-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+/** Halaman aktif: tebal + warna brand, tanpa kotak. */
+const itemActive = 'font-semibold text-primary hover:text-primary';
 
 export function AppSidebar({ items }: { items: NavItem[] }) {
   const t = useTranslations();
@@ -103,9 +118,15 @@ export function AppSidebar({ items }: { items: NavItem[] }) {
               aria-label={t('app.toggleGroup', { name })}
               disabled={hasActive}
               onClick={() => toggleCollapsed(item.key)}
-              className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground"
+              className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 min-h-(--control-icon) text-sm font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent"
             >
-              <Icon className={cn('size-4', hasActive && 'text-primary')} aria-hidden />
+              <Icon
+                className={cn(
+                  'size-4 shrink-0',
+                  hasActive ? 'text-primary' : 'text-muted-foreground',
+                )}
+                aria-hidden
+              />
               <span className="flex-1 text-left">{name}</span>
               <ChevronRight
                 className={cn(

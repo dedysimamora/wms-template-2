@@ -57,6 +57,12 @@ describe('upgrade dari versi lama ke terbaru', () => {
       const old = migrationsUpTo(k);
       try {
         await migrate(drizzle(pool), { migrationsFolder: old }); // keadaan server lama
+        // Menu contoh dari seed versi lama — harus hilang oleh migrasi 0007
+        await pool.query(`INSERT INTO menu (code, name) VALUES ('sample', 'Sample')`);
+        await pool.query(
+          `INSERT INTO menu (code, name, route, parent_id)
+           SELECT 'sample_items', 'Sample Items', '/sample/items', id FROM menu WHERE code = 'sample'`,
+        );
         await runMigrations(pool); // deploy ulang: migrate …
         await runSeed(pool); // … lalu seed
         await runSeed(pool);
@@ -66,6 +72,8 @@ describe('upgrade dari versi lama ke terbaru', () => {
         expect(applied.rows.map((r) => r.version)).toEqual(
           journal.entries.map((e) => e.tag.slice(0, 4)),
         );
+        const sample = await pool.query(`SELECT 1 FROM menu WHERE code LIKE 'sample%'`);
+        expect(sample.rowCount).toBe(0);
       } finally {
         rmSync(old, { recursive: true, force: true });
         await pool.end();

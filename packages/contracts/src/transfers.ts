@@ -5,9 +5,7 @@ import type { ProductTraceability } from './products';
 
 /** GET /internal/transfers */
 export const transferListQuery = listQuery.extend({
-  status: z
-    .enum(['DRAFT', 'READY', 'IN_PROGRESS', 'DONE', 'CANCELLED'])
-    .optional(),
+  status: z.enum(['DRAFT', 'READY', 'IN_PROGRESS', 'DONE', 'CANCELLED']).optional(),
   warehouse_id: uuid.optional(),
 });
 export type TransferListQuery = z.infer<typeof transferListQuery>;

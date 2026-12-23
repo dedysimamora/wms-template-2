@@ -1,5 +1,7 @@
 # Requirements & Non-Functional Specification — WMS Baseline
 
+> **SPESIFIKASI TARGET.** Tidak semuanya sudah ada di repo ini, dan sebagian sengaja menyimpang. Keadaan sebenarnya: [`status-implementasi.md`](status-implementasi.md) · rencana: [`roadmap.md`](roadmap.md).
+
 **Dokumen requirements · pelengkap Spesifikasi Sistem WMS Baseline v1.3**
 
 Versi: 1.1 · 24 September 2026 · Pembaruan: sinkronisasi hasil audit desain (menuAccess, approval via menu + anti self-approval, adjustment/QA sebagai operasi, FEFO ack, OQ-6 direvisi ke override per-submenu, BR-18..BR-24, AC tambahan).

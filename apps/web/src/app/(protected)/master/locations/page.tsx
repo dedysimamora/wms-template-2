@@ -1,8 +1,9 @@
 import { can } from '@wms/domain';
 import { LocationsFeature } from '@/features/master-locations';
 import { requirePageAccess } from '@/server/guards';
+import { pageTitle } from '@/server/page-title';
 
-export const metadata = { title: 'Locations' };
+export const generateMetadata = pageTitle('master_locations');
 
 export default async function MasterLocationsPage() {
   const s = await requirePageAccess('master_locations');

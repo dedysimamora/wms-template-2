@@ -17,5 +17,5 @@
   --brand-on-400: oklch(0.18 0.03 188);
   /* Latar lembut brand di mode gelap (mis. avatar user) */
   --brand-subtle-dark: oklch(0.28 0.04 188);
-  --radius: 0.5rem; /* kartu = +4px (radius-xl), lembar = +8px (radius-2xl) */
+  --radius: 0.375rem; /* panel, dialog = +2px (radius-xl) */
 }

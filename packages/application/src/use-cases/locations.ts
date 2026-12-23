@@ -3,9 +3,15 @@
  * Lokasi sistem read-only; hapus = hard-delete bila belum dipakai, else soft (is_usable=false).
  */
 import { DomainError } from '@wms/domain';
-import type { LocationCreate, LocationListQuery, LocationUpdate } from '@wms/contracts';
+import type {
+  BinOptionDto,
+  BinOptionQuery,
+  LocationCreate,
+  LocationListQuery,
+  LocationUpdate,
+} from '@wms/contracts';
 import type { UnitOfWork } from '../ports';
-import { authorize } from './authorize';
+import { authorize, authorizeAnyView } from './authorize';
 
 const MENU = 'master_locations';
 
@@ -13,6 +19,30 @@ export async function listLocations(uow: UnitOfWork, actor: string, q: LocationL
   return uow.run(async (r) => {
     await authorize(r, actor, MENU, 'view');
     return r.locations.list(q);
+  });
+}
+
+/** Batas pilihan di dropdown bin; `total` memberi tahu UI bila ada yang tidak termuat. */
+const MAX_BIN_OPTIONS = 200;
+
+/** Lookup bin STOCK aktif satu gudang. Boleh untuk role operasional tanpa hak `master_locations`. */
+export async function listBinOptions(uow: UnitOfWork, actor: string, q: BinOptionQuery) {
+  return uow.run(async (r) => {
+    await authorizeAnyView(r, actor, [
+      MENU,
+      'inbound_putaway',
+      'outbound_picking',
+      'internal_transfers',
+    ]);
+    const { rows, total } = await r.locations.list({
+      page: 1,
+      per_page: MAX_BIN_OPTIONS,
+      type: 'STOCK',
+      is_usable: true,
+      include_system: false,
+      warehouse_id: q.warehouse_id,
+    });
+    return { rows: rows.map(({ id, code }): BinOptionDto => ({ id, code })), total };
   });
 }
 
@@ -31,7 +61,11 @@ export async function createLocation(uow: UnitOfWork, actor: string, input: Loca
     if (!(await r.sites.findWarehouseById(input.warehouse_id)))
       throw new DomainError('NOT_FOUND', undefined, 'Gudang tidak ditemukan');
     if (await r.locations.codeExists(input.warehouse_id, input.code))
-      throw new DomainError('CONFLICT', 'CODE_TAKEN', `Kode ${input.code} sudah dipakai di gudang ini`);
+      throw new DomainError(
+        'CONFLICT',
+        'CODE_TAKEN',
+        `Kode ${input.code} sudah dipakai di gudang ini`,
+      );
     if (input.parent_id) {
       const parent = await r.locations.findById(input.parent_id);
       if (!parent || parent.is_system)

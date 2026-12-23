@@ -73,3 +73,9 @@ export type LocationDto = {
   used: boolean;
   created_at: string;
 };
+
+/** GET /master/locations?options=true&warehouse_id= — bin yang bisa dipilih di layar operasi. */
+export const binOptionQuery = z.object({ warehouse_id: uuid });
+export type BinOptionQuery = z.infer<typeof binOptionQuery>;
+
+export type BinOptionDto = { id: string; code: string };
