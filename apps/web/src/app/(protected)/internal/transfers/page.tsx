@@ -7,10 +7,5 @@ export const generateMetadata = pageTitle('internal_transfers');
 
 export default async function InternalTransfersPage() {
   const s = await requirePageAccess('internal_transfers');
-  return (
-    <TransfersFeature
-      canCreate={can(s.permissions, 'internal_transfers', 'create')}
-      canEdit={can(s.permissions, 'internal_transfers', 'edit')}
-    />
-  );
+  return <TransfersFeature canCreate={can(s.permissions, 'internal_transfers', 'create')} />;
 }

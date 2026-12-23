@@ -68,6 +68,7 @@ export function DataTable<T>({
   onPage,
   expanded,
   caption,
+  className,
 }: {
   columns: Column<T>[];
   rows: T[] | undefined;
@@ -83,12 +84,14 @@ export function DataTable<T>({
   onPage?: (p: number) => void;
   expanded?: (row: T) => ReactNode | null;
   caption?: string;
+  /** Gaya tambahan bingkai tabel. */
+  className?: string;
 }) {
   if (error) return <ErrorState error={error} onRetry={onRetry} />;
   // total > 0 tetapi halaman ini kosong = sedang pindah halaman (useClampPage), bukan data kosong.
   if (!loading && rows && rows.length === 0 && !total) return <EmptyState title={emptyTitle} />;
   return (
-    <div className={tableFrame} aria-busy={fetching || loading}>
+    <div className={cn(tableFrame, className)} aria-busy={fetching || loading}>
       <table className="w-full text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className={tableHead}>

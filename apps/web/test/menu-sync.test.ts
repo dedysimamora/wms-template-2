@@ -41,6 +41,10 @@ describe('sinkron katalog menu FE ↔ seed (frontend §2.1, test-delivery §7)',
     expect(menuForPath('/outbound/deliveries')).toBe('outbound_deliveries');
     expect(menuForPath('/internal/transfers')).toBe('internal_transfers');
     expect(menuForPath('/inventory/stock')).toBe('inventory_stock');
+    // Halaman detail dokumen memakai menu daftarnya.
+    expect(menuForPath('/inbound/receipts/123')).toBe('inbound_receipts');
+    expect(menuForPath('/outbound/picking/123')).toBe('outbound_picking');
+    expect(menuForPath('/internal/transfers/123')).toBe('internal_transfers');
     expect(menuForPath('/')).toBeNull();
     expect(menuForPath('/change-password')).toBeNull();
     expect(menuForPath('/rahasia')).toBeUndefined();

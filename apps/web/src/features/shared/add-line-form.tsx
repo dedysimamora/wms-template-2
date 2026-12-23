@@ -18,7 +18,7 @@ type Failure = { id: number; code: string; message: string };
 /**
  * Tambah baris dokumen dengan scan/ketik barcode atau Product ID. Hanya kecocokan persis yang
  * diterima: kode yang tidak dikenal ditolak di tempat, tidak pernah diganti produk lain yang mirip.
- * Tombolnya sekunder: aksi utama panel adalah memajukan dokumen (`DocumentAction`).
+ * Tombolnya sekunder: aksi utama halaman adalah memajukan dokumen (`DocumentAction`).
  *
  * Scan beruntun: kode langsung masuk antrean (`scope`, satu per satu) dan isian dikosongkan untuk scan
  * berikutnya. Yang gagal ditulis di bawah form sampai ditutup, karena petugas sering tidak melihat layar.
@@ -93,7 +93,7 @@ export function AddLineForm({
   };
 
   return (
-    <form className="mt-4 space-y-2" noValidate onSubmit={submit}>
+    <form className="mt-4 max-w-2xl space-y-2" noValidate onSubmit={submit}>
       <div className="flex flex-wrap gap-2">
         <Input
           ref={codeRef}

@@ -12,7 +12,7 @@ import { cn } from '@/lib/cn';
 import type { Paged } from '@/services/http';
 import { ADD_LINE_KEY } from './add-line-form';
 
-function Loading({ rows }: { rows: number }) {
+export function Loading({ rows }: { rows: number }) {
   const t = useTranslations('app');
   return (
     <div role="status" aria-label={t('loading')} className="space-y-3">
@@ -137,35 +137,8 @@ export function DraftOnlyNote({ onClear }: { onClear: () => void }) {
   );
 }
 
-/** Panel detail dokumen: petunjuk bila belum memilih, memuat, gagal, atau isi dokumennya. */
-export function DetailPanel<T>({
-  query,
-  selected,
-  hint,
-  children,
-}: {
-  query: UseQueryResult<T>;
-  selected: boolean;
-  hint: string;
-  children: (doc: T) => ReactNode;
-}) {
-  if (selected && query.error)
-    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  return (
-    <div className="border-t border-border pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-      {!selected ? (
-        <p className="text-sm text-muted-foreground">{hint}</p>
-      ) : query.data === undefined ? (
-        <Loading rows={2} />
-      ) : (
-        children(query.data)
-      )}
-    </div>
-  );
-}
-
 /**
- * Aksi utama dokumen (submit, siap kirim, konfirmasi): satu-satunya tombol hijau di panel detail.
+ * Aksi utama dokumen (submit, siap kirim, konfirmasi): satu-satunya tombol hijau di halaman detail.
  * `blocked` = alasan belum bisa dijalankan, ditulis di samping tombol yang mati.
  */
 export function DocumentAction({
@@ -205,27 +178,6 @@ export function DocumentAction({
 export function DocumentStatus({ status }: { status: OperationStatus }) {
   const t = useTranslations('status');
   return <StatusBadge status={status} label={t(status)} />;
-}
-
-/** Judul panel detail: nomor dokumen, gudang, status. */
-export function DocumentTitle({
-  doc,
-}: {
-  doc: { ref_no: string; status: OperationStatus; warehouse: { code: string; name: string } };
-}) {
-  return (
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0">
-        <h2 className="text-lg font-semibold">
-          <CodeText>{doc.ref_no}</CodeText>
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          <CodeText>{doc.warehouse.code}</CodeText> · {doc.warehouse.name}
-        </p>
-      </div>
-      <DocumentStatus status={doc.status} />
-    </header>
-  );
 }
 
 type Bin = { code: string } | null;

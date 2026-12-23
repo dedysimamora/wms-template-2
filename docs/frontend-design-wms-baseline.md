@@ -286,7 +286,7 @@ Kontras dijaga gate CI (§3.3); navigasi keyboard penuh di desktop; fokus terlih
 | Tabel | Tanpa kotak dan tanpa isian kepala: garis kuat di bawah kepala, garis tipis antar baris, kolom pertama dan terakhir rata dengan judul halaman. Kelas bersama `tableFrame` / `tableHead` / `tableRow` (ekspor `data-table.tsx`) untuk tabel rakitan; hover baris; aksi baris ≥ 2 → `Menu` ⋯. |
 | Tabel sempit | Mengikuti lebar tabel (container query), bukan layar: kolom sekunder disembunyikan dan isinya pindah ke bawah kolom utama (`NarrowLine`). Tidak ada geser ke samping; kode tidak pernah patah. |
 | Scan baris dokumen | `AddLineForm`: kolom kode fokus sejak dokumen dibuka dan setelah tiap scan. Kode diproses berurutan, qty kembali ke 1, kode yang gagal tetap tertulis sampai ditutup. `ScanField`/`ScanFeedback` (§4.4) masih target. |
-| Panel detail dokumen | Di samping daftar, dipisah satu garis vertikal (di bawah `lg`: garis di atasnya). Tanpa kotak. |
+| Halaman detail dokumen | Receipt, picking, dan transfer dibuka di rute sendiri (`/inbound/receipts/[id]`) selebar konten, bukan di samping daftar. `DocumentPage`: tombol “Kembali ke daftar” (filter dan halaman tabel dipertahankan lewat query string), nomor dokumen besar + status, keterangan dua kolom (label kiri, isi kanan; satu kolom di bawah `lg`), lalu `DocumentLines` (permintaan, selesai, satuan). |
 | Form tambah data | `FormPanel` di antara dua garis `--border-strong`, di atas tabel. Tanpa kotak dan tanpa isian latar. |
 | Antrean | `QueueItem`: baris bergaris dengan panah buka/tutup; isinya baris barang lalu `DocumentAction`. |
 | Login & ganti password | Logo, judul, dan form langsung di `--surface-1`, rata kiri, tanpa kartu. |

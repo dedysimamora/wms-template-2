@@ -7,11 +7,5 @@ export const generateMetadata = pageTitle('inbound_receipts');
 
 export default async function InboundReceiptsPage() {
   const s = await requirePageAccess('inbound_receipts');
-  return (
-    <ReceiptsFeature
-      canCreate={can(s.permissions, 'inbound_receipts', 'create')}
-      canEdit={can(s.permissions, 'inbound_receipts', 'edit')}
-      canPutaway={can(s.permissions, 'inbound_putaway', 'view')}
-    />
-  );
+  return <ReceiptsFeature canCreate={can(s.permissions, 'inbound_receipts', 'create')} />;
 }
