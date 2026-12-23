@@ -63,11 +63,12 @@ beforeEach(async () => {
 
 async function readyDelivery(...qtys: number[]) {
   const { id } = await createDelivery(t.c.uow, admin, { warehouse_id: wh });
-  for (const qty of qtys) await addDeliveryLine(t.c.uow, admin, id, { product_id: productId, qty });
-  for (const l of await q<{ id: string }>(`SELECT id FROM operation_line WHERE operation_id=$1`, [
-    id,
-  ]))
-    await allocateDeliveryLine(t.c.uow, admin, id, l.id, { location_id: binA });
+  // Bin dipilih sebelum baris berikutnya: baris tanpa bin akan digabung (`findMergeLine`).
+  for (const qty of qtys) {
+    const { lines } = await addDeliveryLine(t.c.uow, admin, id, { product_id: productId, qty });
+    const line = lines.find((l) => !l.from_location)!;
+    await allocateDeliveryLine(t.c.uow, admin, id, line.id, { location_id: binA });
+  }
   await markDeliveryReady(t.c.uow, admin, id);
   return id;
 }

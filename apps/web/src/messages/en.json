@@ -367,7 +367,10 @@
     "operationType": "Operation type",
     "demand": "Demand",
     "done": "Done",
-    "unit": "Unit"
+    "unit": "Unit",
+    "addLines": "Add {n} lines",
+    "removeScan": "Discard {code}",
+    "unsavedLines": "{n} items are not in the list yet. Press Enter or the add button first."
   },
   "receipts": {
     "title": "Receipt list",

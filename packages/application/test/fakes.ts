@@ -776,6 +776,10 @@ export function uow(w: World): UnitOfWork {
         });
         return lineId;
       },
+      setLineQty: async (lineId, p) => {
+        const l = w.receipts.flatMap((x) => x.lines).find((x) => x.id === lineId)!;
+        Object.assign(l, { qty: p.qty, qty_base: p.qtyBase });
+      },
       deleteLine: async (lineId, operationId) => {
         const rec = w.receipts.find((x) => x.id === operationId)!;
         rec.lines = rec.lines.filter((l) => l.id !== lineId);
@@ -924,6 +928,10 @@ export function uow(w: World): UnitOfWork {
         });
         return lineId;
       },
+      setLineQty: async (lineId, p) => {
+        const l = w.deliveries.flatMap((x) => x.lines).find((x) => x.id === lineId)!;
+        Object.assign(l, { qty: p.qty, qty_base: p.qtyBase });
+      },
       deleteLine: async (lineId, operationId) => {
         const r = w.deliveries.find((x) => x.id === operationId)!;
         r.lines = r.lines.filter((l) => l.id !== lineId);
@@ -1046,6 +1054,10 @@ export function uow(w: World): UnitOfWork {
           status: 'PENDING',
         });
         return lineId;
+      },
+      setLineQty: async (lineId, p) => {
+        const l = w.transfers.flatMap((x) => x.lines).find((x) => x.id === lineId)!;
+        Object.assign(l, { qty: p.qty, qty_base: p.qtyBase });
       },
       deleteLine: async (lineId, operationId) => {
         const r = w.transfers.find((x) => x.id === operationId)!;

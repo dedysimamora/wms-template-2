@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReceiptDto } from '@wms/contracts';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/blocks/confirm-dialog';
 import { AddLineForm } from '@/features/shared/add-line-form';
@@ -30,6 +31,7 @@ export function ReceiptDetail({
   const t = useTranslations();
   const ask = useConfirm();
   const qc = useQueryClient();
+  const [unsaved, setUnsaved] = useState(0); // hasil scan yang belum masuk daftar
   const detail = useQuery({
     queryKey: receiptKeys.detail(id),
     queryFn: () => fetchReceipt(id),
@@ -90,6 +92,7 @@ export function ReceiptDetail({
             {editable && (
               <>
                 <AddLineForm
+                  onUnsaved={setUnsaved}
                   onAdd={async (line) => {
                     await addReceiptLineApi(id, line);
                     refresh();
@@ -97,7 +100,11 @@ export function ReceiptDetail({
                 />
                 <DocumentAction
                   label={t('receipts.submit')}
-                  blocked={rec.lines.length === 0 && t('ops.needLines')}
+                  blocked={
+                    unsaved > 0
+                      ? t('ops.unsavedLines', { n: unsaved })
+                      : rec.lines.length === 0 && t('ops.needLines')
+                  }
                   pending={submit.isPending}
                   onClick={() => submit.mutate()}
                 />

@@ -13,6 +13,7 @@ import type {
 import type { UnitOfWork } from '../ports';
 import { authorize } from './authorize';
 import { ledgerUomId } from './ledger-uom';
+import { findMergeLine } from './merge-line';
 
 const MENU_RECEIPTS = 'inbound_receipts';
 const MENU_PUTAWAY = 'inbound_putaway';
@@ -167,6 +168,7 @@ export async function cancelReceipt(uow: UnitOfWork, actor: string, id: string) 
   });
 }
 
+/** Produk yang sama menambah qty baris yang ada (`findMergeLine`), selain itu baris baru. */
 export async function addReceiptLine(
   uow: UnitOfWork,
   actor: string,
@@ -183,25 +185,26 @@ export async function addReceiptLine(
     if (!product) throw new DomainError('NOT_FOUND', undefined, 'Produk tidak ditemukan');
     assertNotTrace(product.traceability);
     const resolvedUomId = input.uom_id ?? product.uom.id;
-    const { qtyBase, lineUom } = await qtyBaseForLine(
-      r,
-      input.product_id,
-      resolvedUomId,
-      input.qty,
-    );
-    const lineId = await r.receipts.insertLine({
-      operationId: receiptId,
-      productId: input.product_id,
-      qty: formatUomQty(input.qty),
-      qtyBase: formatUomQty(qtyBase),
-      uomId: lineUom.id,
-    });
+    const same = findMergeLine(receipt.lines, input.product_id, resolvedUomId);
+    const qty = input.qty + Number(same?.qty ?? 0);
+    const { qtyBase, lineUom } = await qtyBaseForLine(r, input.product_id, resolvedUomId, qty);
+    const amount = { qty: formatUomQty(qty), qtyBase: formatUomQty(qtyBase) };
+    let lineId = same?.id;
+    if (lineId) await r.receipts.setLineQty(lineId, amount);
+    else
+      lineId = await r.receipts.insertLine({
+        operationId: receiptId,
+        productId: input.product_id,
+        uomId: lineUom.id,
+        ...amount,
+      });
     const updated = (await r.receipts.findById(receiptId))!;
     await r.audit.log({
       userId: actor,
       entity: 'operation_line',
       entityId: lineId,
-      action: 'CREATE',
+      action: same ? 'UPDATE' : 'CREATE',
+      before: same,
       after: updated.lines.find((l) => l.id === lineId),
     });
     return updated;

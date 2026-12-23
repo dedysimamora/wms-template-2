@@ -374,6 +374,13 @@ export class DrizzleDeliveryRepository implements DeliveryRepository {
     return r!.id;
   }
 
+  async setLineQty(lineId: string, p: { qty: string; qtyBase: string }) {
+    await this.tx
+      .update(operationLine)
+      .set({ qty: p.qty, qtyBase: p.qtyBase })
+      .where(eq(operationLine.id, lineId));
+  }
+
   async deleteLine(lineId: string, operationId: string) {
     await this.tx
       .delete(operationLine)

@@ -60,8 +60,14 @@ tertulis di sampingnya. Form Lokasi tetap terbuka setelah simpan supaya beberapa
 **Tabel sempit:** di ponsel dan tablet, kolom sekunder pindah ke bawah kolom utama, jadi tidak perlu geser ke samping. Yang tidak
 tampil di tabel sempit: waktu dibuat (Produk), login terakhir (User, ada di panel user), dan gudang dokumen (ada di panel detail).
 
+**Scan tanpa Enter:** scan beruntun mengisi beberapa isian terbuka: kode yang sama menambah qty, kode lain membuka isian baru. Operator
+menekan Enter untuk menyimpan semuanya; sebelum itu aksi utama dokumen tertahan. Scan dikenali dari kecepatan ketik dan jeda 150 ms
+(`scan-rows.ts`). Isian yang belum disimpan hilang bila halaman ditinggalkan.
+
 **Scan baris dokumen** (Receipt, Picking, Transfer): kolom kode fokus sejak dokumen `DRAFT` dibuka, dan scan beruntun diproses satu
-per satu. Qty kembali ke 1 setelah tiap baris; Enter di isian qty pindah ke isian kode; qty berisi 8 digit atau lebih ditolak karena
+per satu. Scan produk yang sudah ada di daftar menambah qty barisnya; produk lain menjadi baris baru. Baris Picking/Transfer yang
+binnya sudah dipilih tidak ditambah lagi (scan berikutnya membuat baris baru), supaya satu produk bisa memakai beberapa bin.
+Qty kembali ke 1 setelah tiap baris; Enter di isian qty pindah ke isian kode; qty berisi 8 digit atau lebih ditolak karena
 hampir pasti barcode. Kode yang gagal tertulis di bawah form sampai ditutup, dan aksi utama dokumen menunggu scan terakhir tersimpan.
 Daftar kegagalan hanya ada di layar: hilang bila dokumen lain dibuka atau halaman dimuat ulang.
 

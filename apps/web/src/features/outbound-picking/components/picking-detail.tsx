@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DeliveryDto } from '@wms/contracts';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/blocks/confirm-dialog';
 import { AddLineForm } from '@/features/shared/add-line-form';
@@ -31,6 +32,7 @@ export function PickingDetail({
   const t = useTranslations();
   const ask = useConfirm();
   const qc = useQueryClient();
+  const [unsaved, setUnsaved] = useState(0); // hasil scan yang belum masuk daftar
   const detail = useQuery({
     queryKey: pickingKeys.detail(id),
     queryFn: () => fetchDelivery(id),
@@ -111,6 +113,7 @@ export function PickingDetail({
             {editable && (
               <>
                 <AddLineForm
+                  onUnsaved={setUnsaved}
                   onAdd={async (line) => {
                     await addDeliveryLineApi(id, line);
                     refresh();
@@ -119,9 +122,11 @@ export function PickingDetail({
                 <DocumentAction
                   label={t('picking.markReady')}
                   blocked={
-                    rec.lines.length === 0
-                      ? t('ops.needLines')
-                      : rec.lines.some((l) => !l.from_location) && t('picking.needBins')
+                    unsaved > 0
+                      ? t('ops.unsavedLines', { n: unsaved })
+                      : rec.lines.length === 0
+                        ? t('ops.needLines')
+                        : rec.lines.some((l) => !l.from_location) && t('picking.needBins')
                   }
                   pending={ready.isPending}
                   onClick={() => ready.mutate()}

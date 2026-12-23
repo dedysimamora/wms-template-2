@@ -367,7 +367,10 @@
     "operationType": "Tipe operasi",
     "demand": "Permintaan",
     "done": "Selesai",
-    "unit": "Satuan"
+    "unit": "Satuan",
+    "addLines": "Tambah {n} baris",
+    "removeScan": "Batalkan {code}",
+    "unsavedLines": "{n} barang belum ditambahkan ke daftar. Tekan Enter atau tombol tambah dulu."
   },
   "receipts": {
     "title": "Daftar receipt",

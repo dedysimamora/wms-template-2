@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TransferDto } from '@wms/contracts';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/blocks/confirm-dialog';
 import { AddLineForm } from '@/features/shared/add-line-form';
@@ -22,6 +23,7 @@ export function TransferDetail({ id, canEdit }: { id: string; canEdit: boolean }
   const t = useTranslations();
   const ask = useConfirm();
   const qc = useQueryClient();
+  const [unsaved, setUnsaved] = useState(0); // hasil scan yang belum masuk daftar
   const detail = useQuery({
     queryKey: transferKeys.detail(id),
     queryFn: () => fetchTransfer(id),
@@ -132,6 +134,7 @@ export function TransferDetail({ id, canEdit }: { id: string; canEdit: boolean }
             {editable && (
               <>
                 <AddLineForm
+                  onUnsaved={setUnsaved}
                   onAdd={async (line) => {
                     await addTransferLineApi(id, line);
                     refresh();
@@ -140,10 +143,12 @@ export function TransferDetail({ id, canEdit }: { id: string; canEdit: boolean }
                 <DocumentAction
                   label={t('transfers.confirm')}
                   blocked={
-                    rec.lines.length === 0
-                      ? t('ops.needLines')
-                      : rec.lines.some((l) => !l.from_location || !l.to_location) &&
-                        t('transfers.needBins')
+                    unsaved > 0
+                      ? t('ops.unsavedLines', { n: unsaved })
+                      : rec.lines.length === 0
+                        ? t('ops.needLines')
+                        : rec.lines.some((l) => !l.from_location || !l.to_location) &&
+                          t('transfers.needBins')
                   }
                   pending={confirm.isPending}
                   onClick={() => void confirmAsked(rec)}

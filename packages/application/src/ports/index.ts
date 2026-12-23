@@ -265,6 +265,7 @@ export interface ReceiptRepository {
     qtyBase: string;
     uomId: string;
   }): Promise<string>;
+  setLineQty(lineId: string, p: { qty: string; qtyBase: string }): Promise<void>;
   deleteLine(lineId: string, operationId: string): Promise<void>;
   markSubmitted(id: string, at: Date): Promise<void>;
   markConfirmed(id: string, at: Date): Promise<void>;
@@ -331,6 +332,7 @@ export interface DeliveryRepository {
     qtyBase: string;
     uomId: string;
   }): Promise<string>;
+  setLineQty(lineId: string, p: { qty: string; qtyBase: string }): Promise<void>;
   deleteLine(lineId: string, operationId: string): Promise<void>;
   setLineFromLocation(lineId: string, locationId: string): Promise<void>;
   markReady(id: string, at: Date): Promise<void>;
@@ -389,6 +391,7 @@ export interface TransferRepository {
     qtyBase: string;
     uomId: string;
   }): Promise<string>;
+  setLineQty(lineId: string, p: { qty: string; qtyBase: string }): Promise<void>;
   deleteLine(lineId: string, operationId: string): Promise<void>;
   setLineFromLocation(lineId: string, locationId: string): Promise<void>;
   setLineToLocation(lineId: string, locationId: string): Promise<void>;
